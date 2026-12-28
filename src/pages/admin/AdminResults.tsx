@@ -27,6 +27,7 @@ import { COURSES_DATA } from '../../data/mockData';
 import { extractTextFromDocument, extractTextFromPDF, parseStudentData } from '../../utils/pdfParser';
 import { ResultCard } from '../../components/ResultCard';
 import { AdminDocumentViewer } from '../../components/AdminDocumentViewer';
+import { saveResultToFirestore, deleteDocumentFromFirestore } from '../../services/cloudSync';
 
 interface AdminResultsProps {
   results: StudentResult[];
@@ -78,6 +79,7 @@ export const AdminResults: React.FC<AdminResultsProps> = ({ results, onUpdateRes
 
   const [isParsingSinglePDF, setIsParsingSinglePDF] = useState(false);
   const [singleAutoFillMsg, setSingleAutoFillMsg] = useState<string | null>(null);
+  const [addModalMode, setAddModalMode] = useState<'single' | 'certificate'>('single');
   const singleFileInputRef = useRef<HTMLInputElement>(null);
 
   // Uploaded Document File Storage (PDF / Word)
@@ -127,10 +129,35 @@ export const AdminResults: React.FC<AdminResultsProps> = ({ results, onUpdateRes
     setSingleAutoFillMsg(null);
 
     try {
-      // Store original document for Admin direct view & download
-      const dataUri = await readFileDataUrl(file);
+      let docUrl = '';
+      try {
+        const rawDataUri = await readFileDataUrl(file);
+        if (rawDataUri) {
+          const res = await fetch('/api/upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: file.name,
+              type: file.type || 'application/octet-stream',
+              data: rawDataUri
+            })
+          });
+          if (res.ok) {
+            const json = await res.json();
+            if (json.url) {
+              docUrl = json.url;
+            }
+          }
+        }
+        if (!docUrl && rawDataUri && rawDataUri.length < 120000) {
+          docUrl = rawDataUri;
+        }
+      } catch (uploadErr) {
+        console.warn('Doc upload fallback notice:', uploadErr);
+      }
+
       setUploadedDocument({
-        url: dataUri,
+        url: docUrl,
         name: file.name,
         type: file.name.endsWith('.pdf') ? 'pdf' : (file.name.endsWith('.docx') || file.name.endsWith('.doc')) ? 'docx' : 'document'
       });
@@ -332,26 +359,27 @@ export const AdminResults: React.FC<AdminResultsProps> = ({ results, onUpdateRes
     const newRes: StudentResult = {
       id: `RES-${Date.now()}`,
       studentId: formData.studentId || `GTC-2026-${Math.floor(100 + Math.random() * 900)}`,
-      registrationNo: formData.registrationNo,
-      name: formData.name.toUpperCase(),
-      dob: formData.dob,
+      registrationNo: formData.registrationNo.trim(),
+      name: formData.name.toUpperCase().trim(),
+      dob: formData.dob.trim(),
       course: formData.course,
-      speed: '45 WPM',
-      accuracy: formData.accuracy.includes('%') ? formData.accuracy : `${formData.accuracy}%`,
-      marks: (formData.marks || '403').replace(/\/100$/, '').trim(),
-      cgpa: '9.4',
-      testDate: 'Today',
+      speed: formData.speed || '45 WPM',
+      accuracy: formData.accuracy ? (formData.accuracy.includes('%') ? formData.accuracy : `${formData.accuracy}%`) : '',
+      marks: (formData.marks || '').replace(/\/100$/, '').trim(),
+      cgpa: formData.cgpa || '9.4',
+      testDate: formData.testDate || 'Today',
       status: formData.status,
       achievement: formData.achievement || `Cleared ${formData.course}`,
       certificateStatus: 'Available',
       published: true,
-      documentUrl: uploadedDocument?.url,
-      documentName: uploadedDocument?.name,
-      documentType: uploadedDocument?.type
+      documentUrl: uploadedDocument?.url || '',
+      documentName: uploadedDocument?.name || '',
+      documentType: uploadedDocument?.type || 'document'
     };
 
     const updated = [newRes, ...results];
     onUpdateResults(updated);
+    saveResultToFirestore(newRes);
     onLogAction(
       'Result Added', 
       `Added exam result for ${newRes.name} (${newRes.registrationNo}) [Course: ${newRes.course}, Marks: ${newRes.marks}, Accuracy: ${newRes.accuracy}]`
@@ -379,6 +407,7 @@ export const AdminResults: React.FC<AdminResultsProps> = ({ results, onUpdateRes
   const executeDelete = (id: string, name: string) => {
     const updated = results.filter(r => r.id !== id);
     onUpdateResults(updated);
+    deleteDocumentFromFirestore('results', id);
     onLogAction('Result Deleted', `Deleted result for ${name}`);
     showNotify(`Result for ${name} deleted successfully.`);
     setDeletingId(null);
@@ -392,10 +421,35 @@ export const AdminResults: React.FC<AdminResultsProps> = ({ results, onUpdateRes
       setIsParsingTypingPDF(true);
       setTypingAutoFillMsg(null);
 
-      // Store uploaded document for Admin direct view & download
-      const dataUri = await readFileDataUrl(file);
+      let docUrl = '';
+      try {
+        const rawDataUri = await readFileDataUrl(file);
+        if (rawDataUri) {
+          const res = await fetch('/api/upload', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: file.name,
+              type: file.type || 'application/octet-stream',
+              data: rawDataUri
+            })
+          });
+          if (res.ok) {
+            const json = await res.json();
+            if (json.url) {
+              docUrl = json.url;
+            }
+          }
+        }
+        if (!docUrl && rawDataUri && rawDataUri.length < 120000) {
+          docUrl = rawDataUri;
+        }
+      } catch (uploadErr) {
+        console.warn('Typing doc upload notice:', uploadErr);
+      }
+
       setUploadedDocument({
-        url: dataUri,
+        url: docUrl,
         name: file.name,
         type: file.name.endsWith('.pdf') ? 'pdf' : (file.name.endsWith('.docx') || file.name.endsWith('.doc')) ? 'docx' : 'document'
       });
@@ -458,12 +512,13 @@ export const AdminResults: React.FC<AdminResultsProps> = ({ results, onUpdateRes
       achievement: `Cleared ${typingFormData.course}`,
       certificateStatus: 'Available',
       published: true,
-      documentUrl: uploadedDocument?.url,
-      documentName: uploadedDocument?.name,
-      documentType: uploadedDocument?.type
+      documentUrl: uploadedDocument?.url || '',
+      documentName: uploadedDocument?.name || '',
+      documentType: uploadedDocument?.type || 'document'
     };
 
     onUpdateResults([newRes, ...results]);
+    saveResultToFirestore(newRes);
     onLogAction(
       'Typing Result Published',
       `Published typing result for ${newRes.name} (${newRes.registrationNo}) [Course: ${newRes.course}, Speed English: ${engSpd}, Hindi Speed: ${hinSpd}]`
@@ -494,6 +549,7 @@ export const AdminResults: React.FC<AdminResultsProps> = ({ results, onUpdateRes
     }
 
     onUpdateResults(updated);
+    bulkParsedResults.forEach(r => saveResultToFirestore(r));
     onLogAction(
       'Bulk Results Import', 
       `Imported and published ${bulkParsedResults.length} student results via ${bulkFileType.toUpperCase()} (${bulkFileName}).`
@@ -537,7 +593,7 @@ export const AdminResults: React.FC<AdminResultsProps> = ({ results, onUpdateRes
     <div className="space-y-6 animate-fadeIn">
       {/* Top Header Card */}
       <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 bg-white p-6 rounded-3xl shadow-sm border border-slate-200">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3.5">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 flex-wrap">
           <div>
             <h2 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2">
               <Award className="w-6 h-6 text-blue-600" />
@@ -547,6 +603,34 @@ export const AdminResults: React.FC<AdminResultsProps> = ({ results, onUpdateRes
               Upload Marksheet PDF, CSV, or enter details with smart auto-fill.
             </p>
           </div>
+
+          {/* Certificate Upload Button right beside Student Results Management */}
+          <button
+            type="button"
+            onClick={() => {
+              setSingleAutoFillMsg(null);
+              setAddModalMode('certificate');
+              setFormData({
+                name: '',
+                dob: '',
+                studentId: `GTC-${Date.now().toString().slice(-4)}`,
+                registrationNo: '',
+                course: 'English Typing',
+                status: 'Completed',
+                achievement: 'Cleared Examination',
+                speed: '',
+                accuracy: '',
+                marks: '',
+                cgpa: '',
+                testDate: new Date().toLocaleDateString('en-GB')
+              });
+              setShowAddModal(true);
+            }}
+            className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-md flex items-center gap-2 transition-all hover:scale-105 shrink-0"
+          >
+            <Plus className="w-4 h-4" /> 
+            <span>Certificate Upload</span>
+          </button>
 
           {/* Typing Results Upload Button right beside title */}
           <button
@@ -590,6 +674,21 @@ export const AdminResults: React.FC<AdminResultsProps> = ({ results, onUpdateRes
           <button
             onClick={() => {
               setSingleAutoFillMsg(null);
+              setAddModalMode('single');
+              setFormData({
+                name: '',
+                dob: '15/07/1996',
+                studentId: `GTC-${Date.now().toString().slice(-4)}`,
+                registrationNo: 'M171823101141925',
+                course: 'English Typing',
+                speed: '45 WPM',
+                accuracy: '95.0%',
+                marks: '403',
+                cgpa: '9.4',
+                status: 'Passed',
+                achievement: 'Cleared Examination',
+                testDate: new Date().toLocaleDateString('en-GB')
+              });
               setShowAddModal(true);
             }}
             className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-3 rounded-xl shadow-md flex items-center gap-2 transition-all hover:scale-105"
@@ -656,14 +755,51 @@ export const AdminResults: React.FC<AdminResultsProps> = ({ results, onUpdateRes
                   </td>
                   <td className="py-4 px-6 text-slate-700 font-medium">{res.course}</td>
                   <td className="py-4 px-6">
-                    <span className="font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-1 rounded-lg">
-                      {res.accuracy || '95.0%'}
-                    </span>
+                    {(() => {
+                      const isTyping = 
+                        res.course.toLowerCase().includes('typing') ||
+                        res.course.toLowerCase().includes('steno') ||
+                        res.course.toLowerCase().includes('shorthand') ||
+                        Boolean(res.englishSpeed || res.hindiSpeed);
+
+                      if (isTyping) {
+                        return (
+                          <div className="text-xs font-mono font-bold text-blue-700 bg-blue-50 border border-blue-100 px-2.5 py-1 rounded-lg inline-block">
+                            {res.englishSpeed || res.speed || '45 WPM'}
+                            {res.hindiSpeed && ` | ${res.hindiSpeed}`}
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <span className="font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-1 rounded-lg">
+                          {res.accuracy || '95.0%'}
+                        </span>
+                      );
+                    })()}
                   </td>
                   <td className="py-4 px-6">
-                    <div className="text-xs font-bold text-purple-700 bg-purple-50 border border-purple-100 px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5 font-mono">
-                      <span>{(res.marks || '403').replace(/\/100$/, '')}</span>
-                    </div>
+                    {(() => {
+                      const isTyping = 
+                        res.course.toLowerCase().includes('typing') ||
+                        res.course.toLowerCase().includes('steno') ||
+                        res.course.toLowerCase().includes('shorthand') ||
+                        Boolean(res.englishSpeed || res.hindiSpeed);
+
+                      if (isTyping) {
+                        return (
+                          <span className="text-xs font-semibold text-slate-400">
+                            —
+                          </span>
+                        );
+                      }
+
+                      return (
+                        <div className="text-xs font-bold text-purple-700 bg-purple-50 border border-purple-100 px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5 font-mono">
+                          <span>{(res.marks || '403').replace(/\/100$/, '')}</span>
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td className="py-4 px-6 font-mono text-xs font-bold text-slate-600">{res.registrationNo}</td>
                   <td className="py-4 px-6">
@@ -749,10 +885,12 @@ export const AdminResults: React.FC<AdminResultsProps> = ({ results, onUpdateRes
               <div>
                 <h3 className="text-xl font-extrabold text-slate-900 flex items-center gap-2">
                   <Plus className="w-5 h-5 text-blue-600" />
-                  <span>Add Student Result</span>
+                  <span>{addModalMode === 'certificate' ? 'Certificate Upload' : 'Add Student Result'}</span>
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Upload a Marksheet PDF to auto-fill or enter information directly.
+                  {addModalMode === 'certificate'
+                    ? 'Upload a Marksheet / Certificate PDF to auto-fill or enter information directly.'
+                    : 'Upload a Marksheet PDF to auto-fill or enter information directly.'}
                 </p>
               </div>
               <button onClick={() => setShowAddModal(false)} className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600">
@@ -854,7 +992,10 @@ export const AdminResults: React.FC<AdminResultsProps> = ({ results, onUpdateRes
                 </label>
                 <select
                   value={formData.course}
-                  onChange={(e) => setFormData({ ...formData, course: e.target.value })}
+                  onChange={(e) => {
+                    const c = e.target.value;
+                    setFormData({ ...formData, course: c, achievement: `Cleared ${c}` });
+                  }}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-600 font-medium"
                 >
                   <option value="English Typing">English Typing</option>
@@ -867,33 +1008,35 @@ export const AdminResults: React.FC<AdminResultsProps> = ({ results, onUpdateRes
                 </select>
               </div>
 
-              {/* Accuracy & Obtained Marks */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                    Accuracy / Percentage (%)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="95.0%"
-                    value={formData.accuracy}
-                    onChange={(e) => setFormData({ ...formData, accuracy: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-600 font-bold text-emerald-700"
-                  />
+              {/* Accuracy / Percentage (%) & Obtained Marks - ONLY shown in "Add Single Result (with PDF Auto-Fill)" modal */}
+              {addModalMode === 'single' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                      ACCURACY / PERCENTAGE (%)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="95.0%"
+                      value={formData.accuracy}
+                      onChange={(e) => setFormData({ ...formData, accuracy: e.target.value })}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-mono text-emerald-700 font-bold focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                      OBTAINED MARKS
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="403"
+                      value={formData.marks}
+                      onChange={(e) => setFormData({ ...formData, marks: e.target.value })}
+                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-mono text-slate-900 font-bold focus:outline-none focus:border-blue-600"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                    Obtained Marks
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="403"
-                    value={formData.marks}
-                    onChange={(e) => setFormData({ ...formData, marks: e.target.value })}
-                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-600 font-semibold text-slate-800"
-                  />
-                </div>
-              </div>
+              )}
 
               {/* Status / Result */}
               <div>
@@ -1295,9 +1438,14 @@ export const AdminResults: React.FC<AdminResultsProps> = ({ results, onUpdateRes
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                const updated = results.map(r => r.id === editingResult.id ? editingResult : r);
+                const toSave = {
+                  ...editingResult,
+                  achievement: `Cleared ${editingResult.course}`
+                };
+                const updated = results.map(r => r.id === editingResult.id ? toSave : r);
                 onUpdateResults(updated);
-                onLogAction('Result Updated', `Updated result for ${editingResult.name}`);
+                saveResultToFirestore(toSave);
+                onLogAction('Result Updated', `Updated result for ${editingResult.name} [Course: ${editingResult.course}]`);
                 showNotify(`Result for ${editingResult.name} updated successfully!`);
                 setEditingResult(null);
               }}
@@ -1344,7 +1492,11 @@ export const AdminResults: React.FC<AdminResultsProps> = ({ results, onUpdateRes
                   type="text"
                   required
                   value={editingResult.course}
-                  onChange={(e) => setEditingResult({ ...editingResult, course: e.target.value })}
+                  onChange={(e) => setEditingResult({ 
+                    ...editingResult, 
+                    course: e.target.value,
+                    achievement: `Cleared ${e.target.value}`
+                  })}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-amber-600 font-medium"
                 />
               </div>

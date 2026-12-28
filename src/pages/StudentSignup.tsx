@@ -1,25 +1,47 @@
-import React, { useState } from 'react';
-import { User, Lock, Mail, Phone, BookOpen, ArrowRight, CheckCircle, Calendar } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { User, Lock, Mail, Phone, BookOpen, ArrowRight, CheckCircle, Calendar, Gift } from 'lucide-react';
 import { COURSES_DATA } from '../data/mockData';
 
 interface StudentSignupProps {
   onNavigate: (path: string) => void;
   onLogin: (userData: any) => void;
   courses?: any[];
+  initialReferralCode?: string;
 }
 
-export const StudentSignup: React.FC<StudentSignupProps> = ({ onNavigate, onLogin, courses }) => {
+function getInitialRefCode(propCode?: string): string {
+  if (propCode && propCode.trim()) return propCode.trim();
+  try {
+    const hash = window.location.hash || '';
+    const hashQuery = hash.includes('?') ? hash.split('?')[1] : '';
+    const hashParams = new URLSearchParams(hashQuery);
+    const searchParams = new URLSearchParams(window.location.search);
+    return (hashParams.get('ref') || searchParams.get('ref') || sessionStorage.getItem('gtc_referral_code') || '').trim();
+  } catch (e) {
+    return '';
+  }
+}
+
+export const StudentSignup: React.FC<StudentSignupProps> = ({ onNavigate, onLogin, courses, initialReferralCode }) => {
   const availableCourses = courses && courses.length > 0 ? courses : COURSES_DATA;
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState(() => ({
     name: '',
     dob: '',
     mobile: '',
     email: '',
     course: availableCourses[0]?.title || 'English Typing Masterclass',
+    referredBy: getInitialRefCode(initialReferralCode),
     password: '',
     confirmPassword: ''
-  });
+  }));
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    const detected = getInitialRefCode(initialReferralCode);
+    if (detected) {
+      setFormData(prev => (prev.referredBy ? prev : { ...prev, referredBy: detected }));
+    }
+  }, [initialReferralCode]);
 
   const handleSignup = (e: React.FormEvent) => {
     e.preventDefault();
@@ -32,8 +54,9 @@ export const StudentSignup: React.FC<StudentSignupProps> = ({ onNavigate, onLogi
       return;
     }
 
+    const newId = `GTC-2026-${Math.floor(100 + Math.random() * 900)}`;
     const newUser = {
-      id: `GTC-2026-${Math.floor(100 + Math.random() * 900)}`,
+      id: newId,
       name: formData.name,
       dob: formData.dob || '12/05/2005',
       email: formData.email || 'student@googletypingclasses.com',
@@ -41,7 +64,9 @@ export const StudentSignup: React.FC<StudentSignupProps> = ({ onNavigate, onLogi
       course: formData.course,
       password: formData.password,
       registrationNo: `REG${Math.floor(100000 + Math.random() * 900000)}`,
-      enrolledDate: 'Today'
+      enrolledDate: 'Today',
+      referralCode: newId,
+      ...(formData.referredBy.trim() ? { referredBy: formData.referredBy.trim() } : {})
     };
 
     onLogin(newUser);
@@ -58,6 +83,15 @@ export const StudentSignup: React.FC<StudentSignupProps> = ({ onNavigate, onLogi
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">Student Registration</h2>
           <p className="text-slate-500 text-sm">Join Google Typing Classes Patna & start your professional training</p>
         </div>
+
+        {formData.referredBy.trim() && (
+          <div className="bg-amber-50 text-amber-900 text-xs font-bold p-3.5 rounded-xl border border-amber-200 flex items-center gap-2">
+            <Gift className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>
+              Referral Code <span className="font-mono underline">{formData.referredBy.trim()}</span> apply ho gaya hai! Apna registration poora karein.
+            </span>
+          </div>
+        )}
 
         {error && (
           <div className="bg-red-50 text-red-700 text-xs font-bold p-3.5 rounded-xl border border-red-200">
@@ -151,6 +185,17 @@ export const StudentSignup: React.FC<StudentSignupProps> = ({ onNavigate, onLogi
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-900 focus:outline-none focus:border-blue-600"
               />
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">Referral Code (Optional)</label>
+            <input
+              type="text"
+              placeholder="e.g. GTC-2026-255"
+              value={formData.referredBy}
+              onChange={(e) => setFormData({ ...formData, referredBy: e.target.value })}
+              className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-900 focus:outline-none focus:border-blue-600 font-mono"
+            />
           </div>
 
           <button

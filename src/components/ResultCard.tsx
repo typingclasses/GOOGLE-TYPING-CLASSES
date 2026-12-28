@@ -98,47 +98,67 @@ export const ResultCard: React.FC<ResultCardProps> = ({ result, onClose }) => {
               </span>
             </div>
 
-            {/* Scorecard Metrics (Speed English & Hindi Speed / Accuracy) */}
-            <div className="flex justify-center">
-              {result.englishSpeed || result.hindiSpeed ? (
-                <div className="grid grid-cols-2 gap-3 w-full max-w-md">
-                  <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border-2 border-blue-200 p-4 rounded-2xl text-center">
-                    <div className="text-[11px] font-extrabold text-blue-700 uppercase tracking-wider">
-                      SPEED ENGLISH
-                    </div>
-                    <div className="text-2xl sm:text-3xl font-black text-blue-900 mt-1 font-mono">
-                      {result.englishSpeed || '45 WPM'}
-                    </div>
-                  </div>
-                  <div className="bg-gradient-to-br from-emerald-50 to-teal-50 border-2 border-emerald-200 p-4 rounded-2xl text-center">
-                    <div className="text-[11px] font-extrabold text-emerald-700 uppercase tracking-wider">
-                      HINDI SPEED
-                    </div>
-                    <div className="text-2xl sm:text-3xl font-black text-emerald-900 mt-1 font-mono">
-                      {result.hindiSpeed || '35 WPM'}
-                    </div>
+            {/* Scorecard Metrics:
+                - For Typing courses: Display Speed English and Hindi Speed
+                - For Completed / Certificate courses: Clean official scorecard layout without marks/percentage
+            */}
+            {(() => {
+              const hasEnglishSpeed = Boolean(result.englishSpeed && result.englishSpeed.trim());
+              const hasHindiSpeed = Boolean(result.hindiSpeed && result.hindiSpeed.trim());
+              const isTyping = 
+                result.course.toLowerCase().includes('typing') ||
+                result.course.toLowerCase().includes('steno') ||
+                result.course.toLowerCase().includes('shorthand');
+              const hasGeneralSpeed = Boolean(isTyping && result.speed && result.speed.trim());
+
+              const showSpeedBlock = hasEnglishSpeed || hasHindiSpeed || hasGeneralSpeed;
+
+              if (!showSpeedBlock) {
+                return null;
+              }
+
+              return (
+                <div className="space-y-4">
+                  {/* Speed Metrics for Typing Exams */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 w-full max-w-lg mx-auto">
+                    {(hasEnglishSpeed || hasGeneralSpeed) && (
+                      <div className="bg-gradient-to-br from-blue-50 via-blue-50/80 to-indigo-50 border-2 border-blue-200/90 p-5 rounded-2xl text-center shadow-sm">
+                        <div className="text-xs font-extrabold text-blue-700 uppercase tracking-wider">
+                          SPEED ENGLISH
+                        </div>
+                        <div className="text-3xl sm:text-4xl font-black text-blue-950 mt-1.5 font-mono">
+                          {result.englishSpeed || result.speed || '45 WPM'}
+                        </div>
+                        <div className="text-[11px] text-blue-600 font-semibold mt-1">
+                          Words Per Minute (WPM)
+                        </div>
+                      </div>
+                    )}
+
+                    {hasHindiSpeed && (
+                      <div className="bg-gradient-to-br from-amber-50 via-amber-50/80 to-orange-50 border-2 border-amber-200/90 p-5 rounded-2xl text-center shadow-sm">
+                        <div className="text-xs font-extrabold text-amber-700 uppercase tracking-wider">
+                          HINDI SPEED
+                        </div>
+                        <div className="text-3xl sm:text-4xl font-black text-amber-950 mt-1.5 font-mono">
+                          {result.hindiSpeed || '35 WPM'}
+                        </div>
+                        <div className="text-[11px] text-amber-600 font-semibold mt-1">
+                          Words Per Minute (WPM)
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
-              ) : (
-                <div className="bg-gradient-to-br from-emerald-50 to-teal-50 border-2 border-emerald-200 p-5 rounded-2xl w-full max-w-sm text-center">
-                  <div className="text-xs font-extrabold text-emerald-700 uppercase tracking-wider">
-                    ACCURACY / PERCENTAGE
-                  </div>
-                  <div className="text-3xl sm:text-4xl font-black text-emerald-900 mt-2 font-mono">
-                    {result.accuracy || '95.0%'}
-                  </div>
-                </div>
-              )}
-            </div>
+              );
+            })()}
 
             {/* Achievement & Status */}
             <div className="border-t border-slate-100 pt-4 space-y-2 text-xs">
               <div className="flex flex-col sm:flex-row justify-between gap-1">
                 <span className="text-slate-500 font-medium">Achievement / Remarks:</span>
-                <span className="font-bold text-slate-900">
-                  {(result.achievement || `Cleared ${result.course}`)
-                    .replace(/\s*\([^)]*(?:eng|hin|speed|wpm)[^)]*\)/gi, '')
-                    .trim() || `Cleared ${result.course}`}
+                <span className="font-bold text-slate-900 text-sm">
+                  {`Cleared ${result.course}`}
                 </span>
               </div>
               <div className="flex justify-between items-center">

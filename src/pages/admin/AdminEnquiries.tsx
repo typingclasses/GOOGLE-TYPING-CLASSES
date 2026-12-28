@@ -1,6 +1,7 @@
 import React from 'react';
 import { Mail, Trash2 } from 'lucide-react';
 import { EnquiryItem } from '../../types';
+import { deleteDocumentFromFirestore } from '../../services/cloudSync';
 
 interface AdminEnquiriesProps {
   enquiries: EnquiryItem[];
@@ -18,6 +19,7 @@ export const AdminEnquiries: React.FC<AdminEnquiriesProps> = ({ enquiries, onUpd
   const deleteEnquiry = (id: string) => {
     const updated = enquiries.filter(e => e.id !== id);
     onUpdateEnquiries(updated);
+    deleteDocumentFromFirestore('enquiries', id);
     onLogAction('Enquiry Deleted', `Deleted enquiry ID ${id}`);
   };
 

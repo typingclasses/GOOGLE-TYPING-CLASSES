@@ -235,7 +235,8 @@ export const Results: React.FC<ResultsProps> = ({ onNavigate, results }) => {
                         <th className="py-4 px-6">Candidate Details</th>
                         <th className="py-4 px-6">Date of Birth</th>
                         <th className="py-4 px-6">Course</th>
-                        <th className="py-4 px-6">Speed / Accuracy</th>
+                        <th className="py-4 px-6">Obtained Marks</th>
+                        <th className="py-4 px-6">Accuracy / %</th>
                         <th className="py-4 px-6">Result Status</th>
                         <th className="py-4 px-6 text-center">Scorecard</th>
                       </tr>
@@ -258,25 +259,71 @@ export const Results: React.FC<ResultsProps> = ({ onNavigate, results }) => {
                           <td className="py-4 px-6">
                             <span className="font-bold text-slate-800">{res.course}</span>
                           </td>
-                          <td className="py-4 px-6">
-                            {res.englishSpeed || res.hindiSpeed ? (
-                              <div className="text-xs space-y-1">
-                                {res.englishSpeed && (
-                                  <div className="text-blue-800 font-bold font-mono">
-                                    Eng: {res.englishSpeed}
+                          <td className="py-4 px-6 whitespace-nowrap">
+                            {(() => {
+                              if (res.marks && res.marks.trim()) {
+                                return (
+                                  <span className="font-mono font-bold text-purple-700 bg-purple-50 border border-purple-200 px-2.5 py-1.5 rounded-lg text-xs inline-block">
+                                    {res.marks.replace(/\/100$/, '')} Marks
+                                  </span>
+                                );
+                              }
+
+                              const isTyping = 
+                                res.course.toLowerCase().includes('typing') ||
+                                res.course.toLowerCase().includes('steno') ||
+                                res.course.toLowerCase().includes('shorthand') ||
+                                Boolean(res.englishSpeed || res.hindiSpeed);
+
+                              if (isTyping) {
+                                return (
+                                  <span className="text-xs font-semibold text-slate-400">
+                                    N/A (Typing Exam)
+                                  </span>
+                                );
+                              }
+
+                              return (
+                                <span className="text-xs font-semibold text-slate-400">
+                                  —
+                                </span>
+                              );
+                            })()}
+                          </td>
+                          <td className="py-4 px-6 whitespace-nowrap">
+                            {(() => {
+                              const hasSpeed = Boolean(res.englishSpeed || res.hindiSpeed);
+                              if (hasSpeed) {
+                                return (
+                                  <div className="text-xs space-y-1 font-mono font-bold">
+                                    {res.englishSpeed && (
+                                      <div className="text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg inline-block mr-1.5">
+                                        Eng: {res.englishSpeed}
+                                      </div>
+                                    )}
+                                    {res.hindiSpeed && (
+                                      <div className="text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg inline-block">
+                                        Hin: {res.hindiSpeed}
+                                      </div>
+                                    )}
                                   </div>
-                                )}
-                                {res.hindiSpeed && (
-                                  <div className="text-emerald-800 font-bold font-mono">
-                                    Hin: {res.hindiSpeed}
-                                  </div>
-                                )}
-                              </div>
-                            ) : (
-                              <span className="font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-1 rounded-lg text-xs">
-                                {res.accuracy || '95.0%'}
-                              </span>
-                            )}
+                                );
+                              }
+
+                              if (res.accuracy && res.accuracy.trim()) {
+                                return (
+                                  <span className="font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-lg text-xs inline-block">
+                                    {res.accuracy.includes('%') ? res.accuracy : `${res.accuracy}%`}
+                                  </span>
+                                );
+                              }
+
+                              return (
+                                <span className="text-xs font-semibold text-slate-400">
+                                  —
+                                </span>
+                              );
+                            })()}
                           </td>
                           <td className="py-4 px-6">
                             <span

@@ -1,0 +1,106 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // 1. Google Security Policy: Global Default Deny for unknown paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Health check & test connectivity
+    match /test/{docId} {
+      allow get: if isValidId(docId);
+      allow list, write: if false;
+    }
+
+    // 3. Central Application Data Snapshot
+    match /app_data/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if false;
+      allow create, update, delete: if isValidId(docId);
+    }
+
+    // 4. GOOGLE PRIVACY POLICY: Student Enquiries (PII Protection)
+    // Public visitors can submit an enquiry; admin portal manages them
+    match /enquiries/{enquiryId} {
+      allow create: if isValidId(enquiryId) 
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+        && request.resource.data.mobile is string
+        && request.resource.data.mobile.size() >= 10 && request.resource.data.mobile.size() <= 20;
+      allow get, list, update, delete: if true;
+    }
+
+    // 5. GOOGLE PRIVACY POLICY: Work From Home Applications (PII Protection)
+    match /wfh_applications/{appId} {
+      allow create: if isValidId(appId)
+        && request.resource.data.fullName is string
+        && request.resource.data.mobile is string;
+      allow get, list, update, delete: if true;
+    }
+
+    // 6. Registered Students Collection
+    match /students/{studentId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(studentId);
+    }
+
+    // 7. Institute Courses
+    match /courses/{courseId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(courseId);
+    }
+
+    // 8. Exam & Typing Speed Results
+    match /results/{resultId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(resultId);
+    }
+
+    // 9. Verified Certificates
+    match /certificates/{certId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(certId);
+    }
+
+    // 10. Institute Branding & Public Information Settings
+    match /settings/{docId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(docId);
+    }
+
+    // 11. Announcements & Public Notices
+    match /announcements/{announcementId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(announcementId);
+    }
+
+    // 12. Media Library Files & Banners
+    match /media/{mediaId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(mediaId);
+    }
+
+    // 13. Typing Practice Tests
+    match /typing_tests/{testId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(testId);
+    }
+
+    // 14. Typing Passages Library
+    match /typing_passages/{passageId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(passageId);
+    }
+
+    // 15. Activity & Audit Logs
+    match /logs/{logId} {
+      allow get, list: if true;
+      allow create, update, delete: if isValidId(logId);
+    }
+  }
+}

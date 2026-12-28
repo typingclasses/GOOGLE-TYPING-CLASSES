@@ -47,6 +47,12 @@ export interface User {
   avatar?: string;
   address?: string;
   batch?: string;
+  referralCode?: string;
+  referredBy?: string;
+  referralEarningsPercent?: number;
+  referralCount?: number;
+  referralGiftAmount?: number;
+  referralGiftStatus?: 'Pending' | 'Eligible' | 'Issued';
 }
 
 export interface TypingPassage {
@@ -174,5 +180,9 @@ export interface InstituteSettings {
   adminPassword?: string;
   heroImageUrl?: string;
   bannerImageUrl?: string;
+  referralEnabled?: boolean;
+  referralEarningPercent?: number;
+  referralGiftTitle?: string;
+  referralGiftNote?: string;
 }
 

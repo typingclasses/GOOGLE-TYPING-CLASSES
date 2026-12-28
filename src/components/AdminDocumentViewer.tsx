@@ -98,15 +98,47 @@ const generateDefaultResultPDF = (res: StudentResult): string => {
 
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(15, 23, 42);
-  doc.text(res.name.toUpperCase(), 65, 96);
-  doc.text(res.course, 65, 104);
-  doc.text(res.status || 'Passed', 65, 112);
+  doc.text(res.name.toUpperCase(), 55, 96);
+  doc.text(res.course, 55, 104);
+  doc.text(res.status || 'Passed', 55, 112);
+
+  const isTyping = 
+    res.course.toLowerCase().includes('typing') ||
+    res.course.toLowerCase().includes('steno') ||
+    res.course.toLowerCase().includes('shorthand') ||
+    Boolean(res.englishSpeed || res.hindiSpeed);
+
+  if (isTyping) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Speed English:', 115, 96);
+    doc.text('Hindi Speed:', 115, 104);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(30, 58, 138);
+    doc.text(res.englishSpeed || res.speed || '45 WPM', 162, 96);
+    doc.setTextColor(217, 119, 6);
+    doc.text(res.hindiSpeed || '35 WPM', 162, 104);
+  } else {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10);
+    doc.setTextColor(71, 85, 105);
+    doc.text('Obtained Marks:', 115, 96);
+    doc.text('Accuracy / Percentage:', 115, 104);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(30, 58, 138);
+    doc.text((res.marks || '403').replace(/\/100$/, '').trim() + ' Marks', 162, 96);
+    doc.setTextColor(16, 185, 129);
+    doc.text(res.accuracy ? (res.accuracy.includes('%') ? res.accuracy : `${res.accuracy}%`) : '95.0%', 162, 104);
+  }
 
   // Speed & Performance Table
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
   doc.setTextColor(30, 58, 138);
-  doc.text('SPEED & SKILL ASSESSMENT RECORD', 15, 126);
+  doc.text(isTyping ? 'TYPING SPEED ASSESSMENT RECORD' : 'EXAMINATION PERFORMANCE RECORD', 15, 126);
   doc.line(15, 128, 195, 128);
 
   // Table Header
@@ -115,8 +147,8 @@ const generateDefaultResultPDF = (res: StudentResult): string => {
   doc.setFontSize(9);
   doc.setTextColor(255, 255, 255);
   doc.text('TEST MODULE', 20, 138.5);
-  doc.text('SPEED OBTAINED', 85, 138.5);
-  doc.text('ACCURACY', 135, 138.5);
+  doc.text(isTyping ? 'SPEED OBTAINED' : 'OBTAINED MARKS', 85, 138.5);
+  doc.text(isTyping ? 'STANDARD BENCHMARK' : 'PERCENTAGE', 135, 138.5);
   doc.text('RESULT', 170, 138.5);
 
   // Rows
@@ -141,10 +173,13 @@ const generateDefaultResultPDF = (res: StudentResult): string => {
     curY += 9;
   };
 
-  drawRow('Speed English', res.englishSpeed || '45 WPM', res.accuracy || '98.0%', 'Qualified', false);
-  drawRow('Hindi Speed', res.hindiSpeed || '35 WPM', res.accuracy || '97.5%', 'Qualified', true);
-  if (res.marks) {
-    drawRow('Theory / Obtained Marks', `${res.marks} Marks`, res.accuracy || '95.0%', 'Passed', false);
+  if (isTyping) {
+    drawRow('Speed English', res.englishSpeed || res.speed || '45 WPM', '30 WPM', 'Qualified', false);
+    drawRow('Hindi Speed', res.hindiSpeed || '35 WPM', '25 WPM', 'Qualified', true);
+  } else {
+    const marksStr = `${(res.marks || '403').replace(/\/100$/, '').trim()} Marks`;
+    const accStr = res.accuracy ? (res.accuracy.includes('%') ? res.accuracy : `${res.accuracy}%`) : '95.0%';
+    drawRow('Assessment / Theory Exam', marksStr, accStr, res.status || 'Passed', false);
   }
 
   // Remarks
@@ -417,20 +452,105 @@ export const AdminDocumentViewer: React.FC<AdminDocumentViewerProps> = ({
         </div>
       )}
 
+      {/* Student Scorecard Metric Details Bar */}
+      {(() => {
+        const isTyping = 
+          result.course.toLowerCase().includes('typing') ||
+          result.course.toLowerCase().includes('steno') ||
+          result.course.toLowerCase().includes('shorthand') ||
+          Boolean(result.englishSpeed || result.hindiSpeed);
+
+        return (
+          <div className="w-full max-w-6xl mx-auto mb-3 bg-slate-900/95 border border-slate-700/80 rounded-2xl p-4 shadow-xl flex items-center justify-between flex-wrap gap-4 backdrop-blur-md">
+            <div className="flex items-center gap-6 flex-wrap">
+              <div>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">Student Name</span>
+                <span className="text-sm font-black text-white uppercase">{result.name}</span>
+              </div>
+              <div>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">Registration No</span>
+                <span className="text-xs font-mono font-bold text-blue-400">{result.registrationNo}</span>
+              </div>
+              <div>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">Date of Birth</span>
+                <span className="text-xs font-bold text-slate-300">{result.dob || '15/07/1996'}</span>
+              </div>
+              <div>
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">Course / Exam</span>
+                <span className="text-xs font-bold text-slate-200">{result.course}</span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 flex-wrap">
+              {isTyping ? (
+                <>
+                  {/* SPEED ENGLISH */}
+                  <div className="bg-blue-950/70 border border-blue-500/50 px-4 py-2 rounded-xl text-center shadow-inner">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-300 block">SPEED ENGLISH</span>
+                    <span className="text-lg font-black text-blue-200 font-mono">{result.englishSpeed || result.speed || '45 WPM'}</span>
+                  </div>
+
+                  {/* HINDI SPEED */}
+                  <div className="bg-amber-950/70 border border-amber-500/50 px-4 py-2 rounded-xl text-center shadow-inner">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300 block">HINDI SPEED</span>
+                    <span className="text-lg font-black text-amber-200 font-mono">{result.hindiSpeed || '35 WPM'}</span>
+                  </div>
+                </>
+              ) : null}
+
+              {/* STATUS */}
+              <div className="bg-slate-800 border border-slate-600 px-3.5 py-2 rounded-xl text-center shadow-inner">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-300 block">STATUS</span>
+                <span className="text-xs font-bold text-emerald-300">{result.status || 'Passed'}</span>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Main Full-Size PDF / Document Viewer Frame */}
       <div className="flex-1 w-full max-w-6xl mx-auto bg-slate-900 rounded-2xl shadow-2xl border border-slate-800 overflow-hidden flex flex-col relative">
         {docUrl ? (
           docType === 'docx' || docType === 'doc' ? (
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-4 bg-slate-900 text-white">
-              <div className="w-20 h-20 bg-blue-600/20 text-blue-400 border border-blue-500/30 rounded-3xl flex items-center justify-center mx-auto">
-                <FileText className="w-10 h-10" />
+            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-5 bg-slate-900 text-white overflow-y-auto">
+              <div className="max-w-md w-full bg-slate-950 border border-slate-800 rounded-2xl p-6 text-left space-y-4 shadow-xl">
+                <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                  <span className="text-xs font-black text-blue-400 uppercase tracking-wider">Official Examination Scorecard</span>
+                  <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">{result.status || 'Passed'}</span>
+                </div>
+                <div>
+                  <div className="text-lg font-black text-white uppercase">{result.name}</div>
+                  <div className="text-xs text-slate-400 font-mono">Reg: {result.registrationNo} • DOB: {result.dob || '15/07/1996'}</div>
+                  <div className="text-xs font-semibold text-blue-300 mt-1">Course: {result.course}</div>
+                </div>
+
+                {/* Scorecard Metrics inside Docx */}
+                {(() => {
+                  const isTyping = 
+                    result.course.toLowerCase().includes('typing') ||
+                    result.course.toLowerCase().includes('steno') ||
+                    result.course.toLowerCase().includes('shorthand') ||
+                    Boolean(result.englishSpeed || result.hindiSpeed);
+
+                  if (isTyping) {
+                    return (
+                      <div className="grid grid-cols-2 gap-3 pt-2">
+                        <div className="bg-blue-950/50 border border-blue-500/40 p-3 rounded-xl text-center">
+                          <div className="text-[10px] font-bold text-blue-300 uppercase">SPEED ENGLISH</div>
+                          <div className="text-2xl font-black text-blue-200 font-mono mt-0.5">{result.englishSpeed || result.speed || '45 WPM'}</div>
+                        </div>
+                        <div className="bg-amber-950/50 border border-amber-500/40 p-3 rounded-xl text-center">
+                          <div className="text-[10px] font-bold text-amber-300 uppercase">HINDI SPEED</div>
+                          <div className="text-2xl font-black text-amber-200 font-mono mt-0.5">{result.hindiSpeed || '35 WPM'}</div>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return null;
+                })()}
               </div>
-              <div className="space-y-1">
-                <h4 className="text-xl font-bold text-slate-100">{docName}</h4>
-                <p className="text-xs text-slate-400 max-w-md mx-auto">
-                  Original Microsoft Word Document (.docx / .doc) uploaded by Admin for candidate {result.name}.
-                </p>
-              </div>
+
               <div className="pt-2 flex items-center gap-3">
                 <button
                   type="button"

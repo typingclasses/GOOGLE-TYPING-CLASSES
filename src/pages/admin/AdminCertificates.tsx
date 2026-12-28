@@ -39,11 +39,15 @@ export const AdminCertificates: React.FC<AdminCertificatesProps> = ({ certificat
   };
 
   const revokeCert = (id: string, name: string) => {
-    if (confirm(`Revoke certificate for ${name}?`)) {
-      const updated = certificates.map(c => c.id === id ? { ...c, status: 'Revoked' as const } : c);
-      onUpdateCertificates(updated);
-      onLogAction('Certificate Revoked', `Revoked certificate ID ${id}`);
-    }
+    const updated = certificates.map(c => {
+      if (c.id === id) {
+        const nextStatus = c.status === 'Revoked' ? 'Issued' : 'Revoked';
+        onLogAction('Certificate Status', `${nextStatus} certificate for ${name}`);
+        return { ...c, status: nextStatus as any };
+      }
+      return c;
+    });
+    onUpdateCertificates(updated);
   };
 
   return (

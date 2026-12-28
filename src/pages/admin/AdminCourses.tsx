@@ -16,6 +16,7 @@ import {
   Check
 } from 'lucide-react';
 import { Course } from '../../types';
+import { deleteDocumentFromFirestore } from '../../services/cloudSync';
 
 interface AdminCoursesProps {
   courses: Course[];
@@ -29,6 +30,7 @@ export const AdminCourses: React.FC<AdminCoursesProps> = ({ courses, onUpdateCou
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [notification, setNotification] = useState<string | null>(null);
+  const [courseToDelete, setCourseToDelete] = useState<{ id: string; title: string } | null>(null);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -146,12 +148,17 @@ export const AdminCourses: React.FC<AdminCoursesProps> = ({ courses, onUpdateCou
   };
 
   const deleteCourse = (id: string, title: string) => {
-    if (window.confirm(`Are you sure you want to delete course "${title}"?`)) {
-      const updated = courses.filter(c => c.id !== id);
-      onUpdateCourses(updated);
-      onLogAction('Course Deleted', `Deleted course: ${title}`);
-      showNotify(`Course "${title}" has been deleted.`);
-    }
+    setCourseToDelete({ id, title });
+  };
+
+  const handleConfirmDeleteCourse = () => {
+    if (!courseToDelete) return;
+    const updated = courses.filter(c => c.id !== courseToDelete.id);
+    onUpdateCourses(updated);
+    deleteDocumentFromFirestore('courses', courseToDelete.id);
+    onLogAction('Course Deleted', `Deleted course: ${courseToDelete.title}`);
+    showNotify(`Course "${courseToDelete.title}" has been deleted.`);
+    setCourseToDelete(null);
   };
 
   // Filtered courses
@@ -515,6 +522,41 @@ export const AdminCourses: React.FC<AdminCoursesProps> = ({ courses, onUpdateCou
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Course Confirmation Modal */}
+      {courseToDelete && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl shadow-2xl max-w-sm w-full p-6 space-y-4 border border-slate-200 animate-in zoom-in-95">
+            <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto">
+              <Trash2 className="w-6 h-6" />
+            </div>
+            <div className="text-center space-y-2">
+              <h3 className="font-extrabold text-slate-900 text-lg">Delete Course?</h3>
+              <p className="text-xs text-slate-500">
+                Are you sure you want to permanently delete:
+                <br />
+                <strong className="text-slate-800 text-sm block mt-1">"{courseToDelete.title}"</strong>
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setCourseToDelete(null)}
+                className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-xs transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteCourse}
+                className="bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-md transition-colors cursor-pointer"
+              >
+                Yes, Delete
+              </button>
+            </div>
           </div>
         </div>
       )}

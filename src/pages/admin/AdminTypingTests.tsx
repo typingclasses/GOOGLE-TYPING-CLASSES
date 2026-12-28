@@ -56,15 +56,18 @@ export const AdminTypingTests: React.FC<AdminTypingTestsProps> = ({
   });
 
   const [notification, setNotification] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [passageToDelete, setPassageToDelete] = useState<TypingPassage | null>(null);
 
   const showNotify = (msg: string) => {
     setNotification(msg);
-    setTimeout(() => setNotification(null), 3000);
+    setTimeout(() => setNotification(null), 3500);
   };
 
   // Open Add Modal
   const handleOpenAdd = () => {
     setEditingPassageId(null);
+    setFormError(null);
     setFormData({
       title: '',
       language: 'English',
@@ -81,6 +84,7 @@ export const AdminTypingTests: React.FC<AdminTypingTestsProps> = ({
   // Open Edit Modal
   const handleOpenEdit = (passage: TypingPassage) => {
     setEditingPassageId(passage.id);
+    setFormError(null);
     setFormData({
       title: passage.title,
       language: passage.language,
@@ -130,7 +134,7 @@ export const AdminTypingTests: React.FC<AdminTypingTestsProps> = ({
 
           setFormData(prev => ({
             ...prev,
-            text: textContent.slice(0, 4000),
+            text: textContent.slice(0, 20000),
             title: prev.title || fileName.replace(/\.[^/.]+$/, '')
           }));
           showNotify(`Document "${fileName}" (${fileExt?.toUpperCase()}) loaded successfully!`);
@@ -149,9 +153,10 @@ export const AdminTypingTests: React.FC<AdminTypingTestsProps> = ({
   const handleSavePassage = (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.title?.trim() || !formData.text?.trim()) {
-      alert('Please provide both a Title and Passage Text content.');
+      setFormError('Please provide both a Passage Title and Paragraph Text.');
       return;
     }
+    setFormError(null);
 
     const wordCount = formData.text.trim().split(/\s+/).filter(Boolean).length;
     const nowStr = new Date().toISOString().split('T')[0];
@@ -162,11 +167,11 @@ export const AdminTypingTests: React.FC<AdminTypingTestsProps> = ({
         if (p.id === editingPassageId) {
           return {
             ...p,
-            title: formData.title || p.title,
+            title: formData.title?.trim() || p.title,
             language: formData.language as 'English' | 'Hindi',
             hindiFontType: formData.language === 'Hindi' ? formData.hindiFontType : undefined,
             difficulty: formData.difficulty as any,
-            category: formData.category || 'General Practice',
+            category: formData.category?.trim() || 'General Practice',
             durationSeconds: Number(formData.durationSeconds) || 120,
             text: formData.text || '',
             wordCount,
@@ -177,16 +182,16 @@ export const AdminTypingTests: React.FC<AdminTypingTestsProps> = ({
       });
       if (onUpdateTypingPassages) onUpdateTypingPassages(updated);
       onLogAction('Typing Passage Updated', `Updated passage: ${formData.title}`);
-      showNotify('Typing test passage updated successfully!');
+      showNotify('Typing test passage updated and synced live!');
     } else {
-      // Create new
+      // Create new with collision-free unique ID so admin can add unlimited passages
       const newPassage: TypingPassage = {
-        id: `PASS-${formData.language === 'Hindi' ? 'HIN' : 'ENG'}-${Date.now().toString().slice(-4)}`,
-        title: formData.title,
+        id: `PASS-${formData.language === 'Hindi' ? 'HIN' : 'ENG'}-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`,
+        title: formData.title.trim(),
         language: formData.language as 'English' | 'Hindi',
         hindiFontType: formData.language === 'Hindi' ? formData.hindiFontType : undefined,
         difficulty: formData.difficulty as any,
-        category: formData.category || 'General Practice',
+        category: formData.category?.trim() || 'General Practice',
         durationSeconds: Number(formData.durationSeconds) || 120,
         text: formData.text,
         wordCount,
@@ -196,7 +201,7 @@ export const AdminTypingTests: React.FC<AdminTypingTestsProps> = ({
       const updated = [newPassage, ...typingPassages];
       if (onUpdateTypingPassages) onUpdateTypingPassages(updated);
       onLogAction('Typing Passage Added', `Added ${formData.language} passage: ${formData.title}`);
-      showNotify(`New ${formData.language} typing passage added successfully!`);
+      showNotify(`New ${formData.language} typing passage added and published live!`);
     }
 
     setIsModalOpen(false);
@@ -215,13 +220,17 @@ export const AdminTypingTests: React.FC<AdminTypingTestsProps> = ({
   };
 
   // Delete Passage
-  const handleDeletePassage = (id: string, title: string) => {
-    if (window.confirm(`Are you sure you want to delete test passage "${title}"?`)) {
-      const updated = typingPassages.filter(p => p.id !== id);
-      if (onUpdateTypingPassages) onUpdateTypingPassages(updated);
-      onLogAction('Typing Passage Deleted', `Deleted passage ${title} (ID ${id})`);
-      showNotify('Passage deleted successfully!');
-    }
+  const handleDeletePassage = (passage: TypingPassage) => {
+    setPassageToDelete(passage);
+  };
+
+  const handleConfirmDeletePassage = () => {
+    if (!passageToDelete) return;
+    const updated = typingPassages.filter(p => p.id !== passageToDelete.id);
+    if (onUpdateTypingPassages) onUpdateTypingPassages(updated);
+    onLogAction('Typing Passage Deleted', `Deleted passage ${passageToDelete.title} (ID ${passageToDelete.id})`);
+    showNotify(`Passage "${passageToDelete.title}" deleted successfully!`);
+    setPassageToDelete(null);
   };
 
   // Delete Test Log
@@ -470,7 +479,7 @@ export const AdminTypingTests: React.FC<AdminTypingTestsProps> = ({
                         <span>Edit</span>
                       </button>
                       <button
-                        onClick={() => handleDeletePassage(passage.id, passage.title)}
+                        onClick={() => handleDeletePassage(passage)}
                         className="bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold px-3 py-1.5 rounded-xl transition-colors flex items-center gap-1"
                       >
                         <Trash2 className="w-3.5 h-3.5 text-red-600" />
@@ -589,6 +598,11 @@ export const AdminTypingTests: React.FC<AdminTypingTestsProps> = ({
 
             {/* Modal Form */}
             <form onSubmit={handleSavePassage} className="p-6 space-y-5">
+              {formError && (
+                <div className="bg-red-50 border border-red-200 text-red-700 text-xs font-bold px-4 py-3 rounded-xl">
+                  {formError}
+                </div>
+              )}
               {/* Title */}
               <div>
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
@@ -601,6 +615,20 @@ export const AdminTypingTests: React.FC<AdminTypingTestsProps> = ({
                   value={formData.title}
                   onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-600 font-bold"
+                />
+              </div>
+
+              {/* Exam Category (always visible for both English & Hindi) */}
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                  Exam Category
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. SSC CHSL / CGL, Bihar Civil Court, High Court, Railway"
+                  value={formData.category}
+                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                  className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-600"
                 />
               </div>
 
@@ -637,17 +665,10 @@ export const AdminTypingTests: React.FC<AdminTypingTestsProps> = ({
                     </select>
                   </div>
                 ) : (
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
-                      Exam Category
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. SSC CHSL / CGL, High Court, Railway"
-                      value={formData.category}
-                      onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                      className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-blue-600"
-                    />
+                  <div className="flex items-end">
+                    <div className="w-full bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 text-xs font-bold text-blue-800">
+                      Standard English QWERTY Keyboard
+                    </div>
                   </div>
                 )}
               </div>
@@ -804,6 +825,40 @@ export const AdminTypingTests: React.FC<AdminTypingTestsProps> = ({
             <div className="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100">
               <span>Word Count: <strong>{previewPassage.wordCount}</strong></span>
               <span>Recommended Duration: <strong>{Math.round(previewPassage.durationSeconds / 60)} Minutes</strong></span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: DELETE CONFIRMATION */}
+      {passageToDelete && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
+          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="w-12 h-12 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto">
+              <Trash2 className="w-6 h-6" />
+            </div>
+            <div className="text-center space-y-1.5">
+              <h3 className="font-extrabold text-slate-900 text-lg">Delete Passage?</h3>
+              <p className="text-xs text-slate-500">
+                Are you sure you want to remove:
+                <strong className="block text-slate-800 text-sm mt-1">{passageToDelete.title}</strong>
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setPassageToDelete(null)}
+                className="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl text-xs transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeletePassage}
+                className="bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-xl text-xs shadow-sm transition-colors"
+              >
+                Yes, Delete
+              </button>
             </div>
           </div>
         </div>

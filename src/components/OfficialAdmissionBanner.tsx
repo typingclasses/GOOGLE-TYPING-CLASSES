@@ -24,24 +24,37 @@ import officialBannerImg from '../assets/images/official_gtc_banner_179042325099
 
 interface OfficialAdmissionBannerProps {
   onNavigate?: (path: string) => void;
+  settings?: any;
 }
 
-export const OfficialAdmissionBanner: React.FC<OfficialAdmissionBannerProps> = ({ onNavigate }) => {
+export const OfficialAdmissionBanner: React.FC<OfficialAdmissionBannerProps> = ({ onNavigate, settings }) => {
   const [customBanner, setCustomBanner] = React.useState<string>('');
 
   React.useEffect(() => {
-    const savedSettings = localStorage.getItem('gtc_settings');
-    if (savedSettings) {
-      try {
-        const parsed = JSON.parse(savedSettings);
-        if (parsed.bannerImageUrl) {
-          setCustomBanner(parsed.bannerImageUrl);
-        } else if (parsed.heroImageUrl) {
-          setCustomBanner(parsed.heroImageUrl);
+    if (settings?.bannerImageUrl) {
+      setCustomBanner(settings.bannerImageUrl);
+    } else if (settings?.heroImageUrl) {
+      setCustomBanner(settings.heroImageUrl);
+    } else {
+      const savedSettings = localStorage.getItem('gtc_settings');
+      if (savedSettings) {
+        try {
+          const parsed = JSON.parse(savedSettings);
+          if (parsed.bannerImageUrl) {
+            setCustomBanner(parsed.bannerImageUrl);
+          } else if (parsed.heroImageUrl) {
+            setCustomBanner(parsed.heroImageUrl);
+          } else {
+            setCustomBanner('');
+          }
+        } catch (e) {
+          setCustomBanner('');
         }
-      } catch (e) {}
+      } else {
+        setCustomBanner('');
+      }
     }
-  }, []);
+  }, [settings?.bannerImageUrl, settings?.heroImageUrl]);
 
   const handleCourseClick = (courseTitle: string) => {
     if (onNavigate) {

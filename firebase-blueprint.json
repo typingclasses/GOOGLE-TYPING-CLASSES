@@ -1,0 +1,178 @@
+{
+  "entities": {
+    "Student": {
+      "title": "Student",
+      "description": "Registered institute student record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "regNo": { "type": "string" },
+        "course": { "type": "string" },
+        "batchTime": { "type": "string" },
+        "joiningDate": { "type": "string" },
+        "feeStatus": { "type": "string" },
+        "avatar": { "type": "string" },
+        "mobile": { "type": "string" },
+        "referralCode": { "type": "string" },
+        "referredBy": { "type": "string" },
+        "referralEarningsPercent": { "type": "number" },
+        "referralCount": { "type": "number" },
+        "referralGiftAmount": { "type": "number" },
+        "referralGiftStatus": { "type": "string" }
+      },
+      "required": ["id", "name"]
+    },
+    "Enquiry": {
+      "title": "Enquiry",
+      "description": "Student admission enquiry or contact message",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "course": { "type": "string" },
+        "message": { "type": "string" },
+        "date": { "type": "string" },
+        "status": { "type": "string" }
+      },
+      "required": ["id", "name", "phone"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Course offered by the institute",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "duration": { "type": "string" },
+        "fee": { "type": "string" },
+        "description": { "type": "string" },
+        "features": { "type": "array" }
+      },
+      "required": ["id", "title"]
+    },
+    "Result": {
+      "title": "Result",
+      "description": "Student typing or exam result",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "studentName": { "type": "string" },
+        "regNo": { "type": "string" },
+        "speed": { "type": "number" },
+        "accuracy": { "type": "number" },
+        "date": { "type": "string" }
+      },
+      "required": ["id", "studentName"]
+    },
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Verified student certificate",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "certNo": { "type": "string" },
+        "studentName": { "type": "string" },
+        "course": { "type": "string" },
+        "grade": { "type": "string" },
+        "issueDate": { "type": "string" }
+      },
+      "required": ["id", "certNo", "studentName"]
+    },
+    "Setting": {
+      "title": "Setting",
+      "description": "Institute branding and contact settings",
+      "type": "object",
+      "properties": {
+        "instituteName": { "type": "string" },
+        "directorName": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "logoUrl": { "type": "string" },
+        "referralEnabled": { "type": "boolean" },
+        "referralEarningPercent": { "type": "number" },
+        "referralGiftTitle": { "type": "string" },
+        "referralGiftNote": { "type": "string" }
+      },
+      "required": ["instituteName"]
+    },
+    "AppData": {
+      "title": "AppData",
+      "description": "Global backup snapshot for institute",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "courses": { "type": "array" },
+        "students": { "type": "array" },
+        "results": { "type": "array" },
+        "certificates": { "type": "array" },
+        "typingPassages": { "type": "array" },
+        "typingTests": { "type": "array" },
+        "wfhApps": { "type": "array" },
+        "enquiries": { "type": "array" },
+        "announcements": { "type": "array" },
+        "media": { "type": "array" },
+        "logs": { "type": "array" },
+        "settings": { "type": "object" },
+        "updatedAt": { "type": "number" }
+      },
+      "required": ["id"]
+    },
+    "TypingPassage": {
+      "title": "TypingPassage",
+      "description": "English or Hindi typing test and exam passage",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "language": { "type": "string" },
+        "hindiFontType": { "type": "string" },
+        "difficulty": { "type": "string" },
+        "category": { "type": "string" },
+        "durationSeconds": { "type": "number" },
+        "text": { "type": "string" },
+        "wordCount": { "type": "number" },
+        "dateAdded": { "type": "string" },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["id", "title", "language", "text"]
+    }
+  },
+  "firestore": {
+    "/students/{studentId}": {
+      "schema": "Student",
+      "description": "Individual student registration and profile collection"
+    },
+    "/enquiries/{enquiryId}": {
+      "schema": "Enquiry",
+      "description": "Student enquiries and contact messages collection"
+    },
+    "/courses/{courseId}": {
+      "schema": "Course",
+      "description": "Institute training courses collection"
+    },
+    "/results/{resultId}": {
+      "schema": "Result",
+      "description": "Student typing test and exam scores collection"
+    },
+    "/certificates/{certId}": {
+      "schema": "Certificate",
+      "description": "Verified student certificates collection"
+    },
+    "/settings/{docId}": {
+      "schema": "Setting",
+      "description": "Institute configuration and branding settings"
+    },
+    "/app_data/{docId}": {
+      "schema": "AppData",
+      "description": "Real-time global snapshot synchronization document"
+    },
+    "/typing_passages/{passageId}": {
+      "schema": "TypingPassage",
+      "description": "Unlimited admin-managed English and Hindi typing exam passages"
+    }
+  }
+}

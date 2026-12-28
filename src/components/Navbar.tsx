@@ -51,15 +51,6 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath, onNavigate, user, o
             </a>
           </div>
           <div className="flex items-center gap-3">
-            <span className="hidden md:inline-block text-slate-400">|</span>
-            <button 
-              onClick={() => handleNav('/typing-test')}
-              className="flex items-center gap-1 text-orange-400 hover:text-orange-300 font-medium transition-colors"
-            >
-              <Activity className="w-3.5 h-3.5" />
-              <span>Free Typing Practice</span>
-            </button>
-            <span className="text-slate-400">|</span>
             <button 
               onClick={() => handleNav('/work-from-home')}
               className="text-blue-400 hover:text-blue-300 font-medium transition-colors"
@@ -77,20 +68,16 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath, onNavigate, user, o
           onClick={() => handleNav('/')}
           className="flex items-center gap-3 cursor-pointer group"
         >
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-700 flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform overflow-hidden border border-blue-500/30">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-700 flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform overflow-hidden border border-blue-500/30 relative shrink-0">
             {settings?.logoUrl ? (
               <img 
                 src={settings.logoUrl} 
-                alt="Logo" 
+                alt="Google Typing Classes Logo" 
                 className="w-full h-full object-cover" 
-                onError={(e) => {
-                  (e.target as HTMLElement).style.display = 'none';
-                }}
               />
-            ) : null}
-            <div className={`absolute ${settings?.logoUrl ? 'opacity-0 hover:opacity-100' : 'opacity-100'}`}>
+            ) : (
               <Keyboard className="w-6 h-6 text-white" />
-            </div>
+            )}
           </div>
           <div>
             <h1 className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight leading-none group-hover:text-blue-600 transition-colors">
@@ -105,8 +92,16 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath, onNavigate, user, o
         {/* Desktop Navigation Links */}
         <nav className="hidden lg:flex items-center gap-1 xl:gap-2">
           <button 
+            onClick={() => handleNav('/typing-test')}
+            className={`flex items-center gap-2 px-3.5 xl:px-4 py-2.5 rounded-xl text-sm xl:text-base font-extrabold whitespace-nowrap transition-all shadow-sm mr-1 ${currentPath === '/typing-test' ? 'bg-orange-600 text-white shadow-orange-500/30' : 'bg-orange-500 hover:bg-orange-600 text-white shadow-orange-500/20'}`}
+          >
+            <Activity className="w-4 h-4 xl:w-5 xl:h-5 shrink-0" />
+            <span>Free Typing Practice</span>
+          </button>
+
+          <button 
             onClick={() => handleNav('/')}
-            className={`px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${currentPath === '/' ? 'text-blue-600 bg-blue-50' : 'text-slate-700 hover:text-blue-600 hover:bg-slate-50'}`}
+            className={`px-3 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-colors ${currentPath === '/' ? 'text-blue-600 bg-blue-50' : 'text-slate-700 hover:text-blue-600 hover:bg-slate-50'}`}
           >
             Home
           </button>
@@ -165,27 +160,6 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath, onNavigate, user, o
             className={`px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${currentPath === '/results' ? 'text-blue-600 bg-blue-50' : 'text-slate-700 hover:text-blue-600 hover:bg-slate-50'}`}
           >
             Results
-          </button>
-
-          <button 
-            onClick={() => handleNav('/certificates')}
-            className={`px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${currentPath === '/certificates' ? 'text-blue-600 bg-blue-50' : 'text-slate-700 hover:text-blue-600 hover:bg-slate-50'}`}
-          >
-            Verify Certificate
-          </button>
-
-          <button 
-            onClick={() => handleNav('/work-from-home')}
-            className={`px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${currentPath === '/work-from-home' ? 'text-blue-600 bg-blue-50' : 'text-slate-700 hover:text-blue-600 hover:bg-slate-50'}`}
-          >
-            Work From Home
-          </button>
-
-          <button 
-            onClick={() => handleNav('/contact')}
-            className={`px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${currentPath === '/contact' ? 'text-blue-600 bg-blue-50' : 'text-slate-700 hover:text-blue-600 hover:bg-slate-50'}`}
-          >
-            Contact
           </button>
         </nav>
 

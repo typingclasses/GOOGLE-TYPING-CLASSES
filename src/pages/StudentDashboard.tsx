@@ -1,17 +1,98 @@
 import React, { useState } from 'react';
-import { User, Award, Activity, BookOpen, LogOut, CheckCircle, FileText, ArrowRight, Camera, Upload } from 'lucide-react';
+import { User, Award, Activity, BookOpen, LogOut, CheckCircle, FileText, ArrowRight, Camera, Upload, Gift, Copy, Check, Users, Share2, Link2 } from 'lucide-react';
+import { InstituteSettings } from '../types';
 
 interface StudentDashboardProps {
   user: any;
+  settings?: InstituteSettings;
+  students?: any[];
   onNavigate: (path: string) => void;
   onLogout: () => void;
   onUpdateUser?: (updatedUser: any) => void;
 }
 
-export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user, onNavigate, onLogout, onUpdateUser }) => {
+export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user, settings, students, onNavigate, onLogout, onUpdateUser }) => {
   const [activeTab, setActiveTab] = useState<'course' | 'tests' | 'results' | 'certificates' | 'profile'>('course');
   const [photoPreview, setPhotoPreview] = useState<string>(user?.photo || '');
   const [notification, setNotification] = useState<string>('');
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  // Merge live student data from Firestore-synced students list so admin updates reflect immediately
+  const liveStudent = (students || []).find((st: any) =>
+    st && user && (st.id === user.id || (user.registrationNo && st.registrationNo === user.registrationNo))
+  );
+  const liveUser = liveStudent ? { ...user, ...liveStudent } : user;
+
+  const referralEnabled = settings?.referralEnabled !== false;
+  const referralPercent =
+    typeof liveUser?.referralEarningsPercent === 'number'
+      ? liveUser.referralEarningsPercent
+      : (typeof settings?.referralEarningPercent === 'number' ? settings.referralEarningPercent : 10);
+  const referralTitle = settings?.referralGiftTitle || 'Referral Gift Reward';
+  const referralNote = settings?.referralGiftNote || 'Apne doston ko institute refer karein. Har safal admission par aapko gift ke rup me referral earning % diya jayega.';
+  const referralCode = liveUser?.referralCode || liveUser?.id || '';
+  const referredStudentsCount = (students || []).filter((st: any) =>
+    st && st.referredBy && referralCode &&
+    String(st.referredBy).trim().toLowerCase() === String(referralCode).trim().toLowerCase()
+  ).length;
+  const totalReferrals = typeof liveUser?.referralCount === 'number'
+    ? Math.max(liveUser.referralCount, referredStudentsCount)
+    : referredStudentsCount;
+  const giftAmount = typeof liveUser?.referralGiftAmount === 'number' ? liveUser.referralGiftAmount : null;
+  const giftStatus: 'Pending' | 'Eligible' | 'Issued' = liveUser?.referralGiftStatus || 'Eligible';
+
+  const handleCopyReferralCode = () => {
+    if (!referralCode) return;
+    try {
+      navigator.clipboard.writeText(referralCode);
+    } catch (e) {}
+    setCopiedCode(true);
+    setNotification(`Referral code "${referralCode}" copied!`);
+    setTimeout(() => setCopiedCode(false), 2500);
+    setTimeout(() => setNotification(''), 3000);
+  };
+
+  const referralLink =
+    referralCode && typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}#/student-signup?ref=${encodeURIComponent(referralCode)}`
+      : '';
+
+  const referralShareMessage = referralLink
+    ? `Google Typing Classes Patna me join karein! Is referral link se apna student registration karein:\n${referralLink}\nReferral Code: ${referralCode}`
+    : '';
+
+  const whatsappShareUrl = referralShareMessage
+    ? `https://wa.me/?text=${encodeURIComponent(referralShareMessage)}`
+    : '#';
+
+  const handleCopyReferralLink = () => {
+    if (!referralLink) return;
+    try {
+      navigator.clipboard.writeText(referralLink);
+    } catch (e) {}
+    setCopiedLink(true);
+    setNotification('Referral registration link copied! Ab ise kisi bhi dost ko share karein.');
+    setTimeout(() => setCopiedLink(false), 2500);
+    setTimeout(() => setNotification(''), 3500);
+  };
+
+  const handleNativeShare = async () => {
+    if (!referralLink) return;
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: 'Google Typing Classes Patna - Student Registration',
+          text: `Is referral link se student registration karein (Referral Code: ${referralCode})`,
+          url: referralLink,
+        });
+        return;
+      } catch (e) {
+        // User cancelled or share unavailable — fall through to copy
+      }
+    }
+    handleCopyReferralLink();
+  };
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -200,6 +281,18 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user, onNavi
                     <span>Contact Institute Office</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
+                  {referralEnabled && (
+                    <button 
+                      onClick={() => setActiveTab('profile')}
+                      className="w-full bg-gradient-to-r from-amber-50 to-orange-50 hover:from-amber-100 hover:to-orange-100 text-amber-900 font-bold p-4 rounded-xl text-sm flex items-center justify-between transition-colors border border-amber-200"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Gift className="w-4 h-4 text-amber-600" />
+                        <span>Referral Gift ({referralPercent}%)</span>
+                      </span>
+                      <ArrowRight className="w-4 h-4 text-amber-700" />
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -283,57 +376,179 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({ user, onNavi
           )}
 
           {activeTab === 'profile' && (
-            <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200 space-y-6 max-w-2xl">
-              <div className="flex flex-col sm:flex-row items-center gap-6 pb-6 border-b border-slate-100">
-                <div className="w-20 h-20 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-3xl font-extrabold shadow-lg overflow-hidden border-2 border-slate-200 shrink-0">
-                  {photoPreview ? (
-                    <img src={photoPreview} alt={user.name} className="w-full h-full object-cover" />
-                  ) : (
-                    user.name.charAt(0)
-                  )}
+            <div className={`grid grid-cols-1 ${referralEnabled ? 'lg:grid-cols-3' : ''} gap-8 items-start`}>
+              <div className={`${referralEnabled ? 'lg:col-span-2' : 'max-w-2xl'} bg-white p-8 rounded-3xl shadow-sm border border-slate-200 space-y-6`}>
+                <div className="flex flex-col sm:flex-row items-center gap-6 pb-6 border-b border-slate-100">
+                  <div className="w-20 h-20 rounded-2xl bg-blue-600 text-white flex items-center justify-center text-3xl font-extrabold shadow-lg overflow-hidden border-2 border-slate-200 shrink-0">
+                    {photoPreview ? (
+                      <img src={photoPreview} alt={liveUser.name} className="w-full h-full object-cover" />
+                    ) : (
+                      liveUser.name.charAt(0)
+                    )}
+                  </div>
+                  <div className="space-y-2 text-center sm:text-left">
+                    <h4 className="font-extrabold text-slate-900 text-lg">Student Passport Photo</h4>
+                    <p className="text-xs text-slate-500">Upload or change your profile photo (JPEG, PNG). This will update your student ID card & dashboard.</p>
+                    <label className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-md cursor-pointer transition-all">
+                      <Upload className="w-4 h-4" />
+                      <span>Upload New Photo</span>
+                      <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+                    </label>
+                  </div>
                 </div>
-                <div className="space-y-2 text-center sm:text-left">
-                  <h4 className="font-extrabold text-slate-900 text-lg">Student Passport Photo</h4>
-                  <p className="text-xs text-slate-500">Upload or change your profile photo (JPEG, PNG). This will update your student ID card & dashboard.</p>
-                  <label className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-md cursor-pointer transition-all">
-                    <Upload className="w-4 h-4" />
-                    <span>Upload New Photo</span>
-                    <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
-                  </label>
+
+                <h3 className="text-xl font-extrabold text-slate-900">Student Profile Information</h3>
+                <div className="space-y-4 text-sm">
+                  <div className="flex justify-between py-3 border-b border-slate-100">
+                    <span className="text-slate-500 font-medium">Full Name</span>
+                    <span className="font-bold text-slate-900">{liveUser.name}</span>
+                  </div>
+                  <div className="flex justify-between py-3 border-b border-slate-100">
+                    <span className="text-slate-500 font-medium">Student ID</span>
+                    <span className="font-bold text-slate-900">{liveUser.id}</span>
+                  </div>
+                  <div className="flex justify-between py-3 border-b border-slate-100">
+                    <span className="text-slate-500 font-medium">Date of Birth (DOB)</span>
+                    <span className="font-bold text-blue-600">{liveUser.dob || '12/05/2005'}</span>
+                  </div>
+                  <div className="flex justify-between py-3 border-b border-slate-100">
+                    <span className="text-slate-500 font-medium">Registration Number</span>
+                    <span className="font-bold text-blue-600">{liveUser.registrationNo}</span>
+                  </div>
+                  <div className="flex justify-between py-3 border-b border-slate-100">
+                    <span className="text-slate-500 font-medium">Mobile Number</span>
+                    <span className="font-bold text-slate-900">{liveUser.mobile}</span>
+                  </div>
+                  <div className="flex justify-between py-3 border-b border-slate-100">
+                    <span className="text-slate-500 font-medium">Enrolled Course</span>
+                    <span className="font-bold text-slate-900">{liveUser.course}</span>
+                  </div>
+                  <div className="flex justify-between py-3">
+                    <span className="text-slate-500 font-medium">Institute Address</span>
+                    <span className="font-bold text-slate-900">Tripolia Kathak, Patna – 800007</span>
+                  </div>
                 </div>
               </div>
 
-              <h3 className="text-xl font-extrabold text-slate-900">Student Profile Information</h3>
-              <div className="space-y-4 text-sm">
-                <div className="flex justify-between py-3 border-b border-slate-100">
-                  <span className="text-slate-500 font-medium">Full Name</span>
-                  <span className="font-bold text-slate-900">{user.name}</span>
+              {referralEnabled && (
+                <div className="bg-gradient-to-br from-amber-50 via-white to-orange-50 p-6 sm:p-7 rounded-3xl shadow-sm border-2 border-amber-200 space-y-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-11 h-11 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-md shrink-0">
+                        <Gift className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-extrabold text-slate-900 leading-tight">{referralTitle}</h3>
+                        <span className="text-[11px] font-bold text-amber-700">Gift ke rup me Earning</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Earning % Display */}
+                  <div className="bg-white rounded-2xl p-5 border border-amber-200 text-center space-y-1 shadow-sm">
+                    <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Referral Earning</div>
+                    <div className="text-4xl font-extrabold text-amber-600">{referralPercent}%</div>
+                    <div className="text-xs font-bold text-emerald-700">Gift Reward</div>
+                  </div>
+
+                  <p className="text-xs text-slate-600 leading-relaxed">
+                    {referralNote}
+                  </p>
+
+                  {/* Referral Code */}
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                      Your Referral Code
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 bg-white border border-amber-300 rounded-xl px-3.5 py-2.5 font-mono text-sm font-extrabold text-slate-900 truncate">
+                        {referralCode}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleCopyReferralCode}
+                        className="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3.5 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-colors shrink-0"
+                      >
+                        {copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedCode ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Shareable Referral Link */}
+                  <div className="space-y-2">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                      <Link2 className="w-3.5 h-3.5 text-amber-600" />
+                      <span>Share Referral Registration Link</span>
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        readOnly
+                        value={referralLink}
+                        onClick={(e) => (e.target as HTMLInputElement).select()}
+                        className="flex-1 min-w-0 bg-white border border-amber-300 rounded-xl px-3 py-2 text-[11px] font-mono text-slate-700 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleCopyReferralLink}
+                        className="bg-slate-900 hover:bg-slate-800 text-white font-bold px-3 py-2 rounded-xl text-xs flex items-center gap-1 shadow-sm transition-colors shrink-0"
+                      >
+                        {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedLink ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 pt-0.5">
+                      <a
+                        href={whatsappShareUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                        <span>WhatsApp Share</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={handleNativeShare}
+                        className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm transition-colors"
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                        <span>Share Link</span>
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      Is link par click karke aapka dost seedhe registration kar sakta hai aur referral code apne aap lag jayega.
+                    </p>
+                  </div>
+
+                  {/* Stats */}
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <div className="bg-white rounded-xl p-3 border border-slate-200">
+                      <div className="flex items-center gap-1 text-[11px] font-bold text-slate-500">
+                        <Users className="w-3.5 h-3.5 text-blue-600" />
+                        <span>Referrals</span>
+                      </div>
+                      <div className="text-lg font-extrabold text-slate-900 mt-0.5">{totalReferrals}</div>
+                    </div>
+                    <div className="bg-white rounded-xl p-3 border border-slate-200">
+                      <div className="text-[11px] font-bold text-slate-500">Gift Status</div>
+                      <div className={`text-sm font-extrabold mt-1 ${
+                        giftStatus === 'Issued' ? 'text-emerald-700' : giftStatus === 'Pending' ? 'text-amber-700' : 'text-blue-700'
+                      }`}>
+                        {giftStatus === 'Issued' ? 'Gift Issued' : giftStatus}
+                      </div>
+                    </div>
+                  </div>
+
+                  {giftAmount !== null && giftAmount > 0 && (
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 flex items-center justify-between text-xs">
+                      <span className="font-bold text-emerald-800">Total Gift Reward</span>
+                      <span className="font-extrabold text-emerald-900 text-base">₹{giftAmount}</span>
+                    </div>
+                  )}
                 </div>
-                <div className="flex justify-between py-3 border-b border-slate-100">
-                  <span className="text-slate-500 font-medium">Student ID</span>
-                  <span className="font-bold text-slate-900">{user.id}</span>
-                </div>
-                <div className="flex justify-between py-3 border-b border-slate-100">
-                  <span className="text-slate-500 font-medium">Date of Birth (DOB)</span>
-                  <span className="font-bold text-blue-600">{user.dob || '12/05/2005'}</span>
-                </div>
-                <div className="flex justify-between py-3 border-b border-slate-100">
-                  <span className="text-slate-500 font-medium">Registration Number</span>
-                  <span className="font-bold text-blue-600">{user.registrationNo}</span>
-                </div>
-                <div className="flex justify-between py-3 border-b border-slate-100">
-                  <span className="text-slate-500 font-medium">Mobile Number</span>
-                  <span className="font-bold text-slate-900">{user.mobile}</span>
-                </div>
-                <div className="flex justify-between py-3 border-b border-slate-100">
-                  <span className="text-slate-500 font-medium">Enrolled Course</span>
-                  <span className="font-bold text-slate-900">{user.course}</span>
-                </div>
-                <div className="flex justify-between py-3">
-                  <span className="text-slate-500 font-medium">Institute Address</span>
-                  <span className="font-bold text-slate-900">Tripolia Kathak, Patna – 800007</span>
-                </div>
-              </div>
+              )}
             </div>
           )}
         </div>

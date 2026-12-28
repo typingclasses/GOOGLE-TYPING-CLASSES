@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { Home } from './pages/Home';
@@ -17,6 +17,8 @@ import { Contact } from './pages/Contact';
 import { PrivacyPolicy } from './pages/PrivacyPolicy';
 import { Terms } from './pages/Terms';
 import { Disclaimer } from './pages/Disclaimer';
+import { subscribeToCloudData, saveAppDataToCloud, saveResultToFirestore, saveSettingsToFirestore, saveStudentToFirestore, saveTypingPassageToFirestore, deleteDocumentFromFirestore } from './services/cloudSync';
+import { getAllMediaFromIndexedDB, saveMediaToIndexedDB } from './services/indexedDbMedia';
 
 // Admin imports
 import { AdminLayout } from './components/admin/AdminLayout';
@@ -53,6 +55,22 @@ import { TypingPassage } from './types';
 
 export default function App() {
   const [currentPath, setCurrentPath] = useState<string>('/');
+  const [pendingReferralCode, setPendingReferralCode] = useState<string>(() => {
+    try {
+      const hash = window.location.hash || '';
+      const hashQuery = hash.includes('?') ? hash.split('?')[1] : '';
+      const hashParams = new URLSearchParams(hashQuery);
+      const searchParams = new URLSearchParams(window.location.search);
+      const refFromUrl = (hashParams.get('ref') || searchParams.get('ref') || '').trim();
+      if (refFromUrl) {
+        sessionStorage.setItem('gtc_referral_code', refFromUrl);
+        return refFromUrl;
+      }
+      return sessionStorage.getItem('gtc_referral_code') || '';
+    } catch (e) {
+      return '';
+    }
+  });
   const [user, setUser] = useState<any>(() => {
     const saved = localStorage.getItem('gtc_student_user') || sessionStorage.getItem('gtc_student_user');
     return saved ? JSON.parse(saved) : null;
@@ -161,11 +179,8 @@ export default function App() {
         if (!parsed.email || parsed.email === 'support@googletypingclasses.com') {
           parsed.email = 'maasitaniwas@gmail.com';
         }
-        if (!parsed.logoUrl || parsed.logoUrl.includes('images.unsplash.com')) {
-          parsed.logoUrl = INITIAL_SETTINGS.logoUrl;
-        }
-        localStorage.setItem('gtc_settings', JSON.stringify({ ...INITIAL_SETTINGS, ...parsed }));
-        return { ...INITIAL_SETTINGS, ...parsed };
+        const merged = { ...INITIAL_SETTINGS, ...parsed };
+        return merged;
       } catch (e) {
         return INITIAL_SETTINGS;
       }
@@ -173,8 +188,25 @@ export default function App() {
     return INITIAL_SETTINGS;
   });
 
-  const syncAppData = (overrides = {}) => {
-    const fullData = {
+  const latestDataRef = useRef({
+    courses,
+    students,
+    results,
+    certificates,
+    typingTests,
+    typingPassages,
+    wfhApps,
+    enquiries,
+    announcements,
+    media,
+    logs,
+    settings,
+  });
+
+  const deletedResultIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    latestDataRef.current = {
       courses,
       students,
       results,
@@ -187,58 +219,169 @@ export default function App() {
       media,
       logs,
       settings,
+    };
+  }, [courses, students, results, certificates, typingTests, typingPassages, wfhApps, enquiries, announcements, media, logs, settings]);
+
+  const syncAppData = (overrides: Record<string, any> = {}) => {
+    const fullData = {
+      ...latestDataRef.current,
       ...overrides
     };
-    fetch('/api/data', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(fullData)
-    }).catch(() => {});
+    latestDataRef.current = fullData;
+    saveAppDataToCloud(fullData);
+  };
+
+  const safeSetStorage = (key: string, data: any) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(data));
+    } catch (err) {
+      console.warn(`Storage quota exceeded for ${key}, stripping oversized fields...`);
+      try {
+        if (Array.isArray(data)) {
+          const trimmed = data.map((item: any) => {
+            if (item && item.documentUrl && item.documentUrl.length > 20000) {
+              return { ...item, documentUrl: '' };
+            }
+            if (item && item.url && item.url.startsWith('data:') && item.url.length > 50000) {
+              return { ...item, url: '/official_gtc_banner_1790423250991.jpg' };
+            }
+            return item;
+          });
+          localStorage.setItem(key, JSON.stringify(trimmed));
+        }
+      } catch (e2) {}
+    }
   };
 
   useEffect(() => {
+    // Restore persistent media from IndexedDB on startup
+    getAllMediaFromIndexedDB().then((idbMedia) => {
+      if (idbMedia && idbMedia.length > 0) {
+        setMedia((prev: any[]) => {
+          const map = new Map<string, any>();
+          (prev || []).forEach((item: any) => {
+            if (item && item.id) map.set(item.id, item);
+          });
+          idbMedia.forEach((item: any) => {
+            if (item && item.id && !map.has(item.id)) {
+              map.set(item.id, item);
+            }
+          });
+          const merged = Array.from(map.values());
+          safeSetStorage('gtc_media', merged);
+          return merged;
+        });
+      }
+    });
+
     const handleHashChange = () => {
-      const hash = window.location.hash.replace('#', '') || '/';
-      setCurrentPath(hash);
+      const rawHash = window.location.hash.replace('#', '') || '/';
+      const [hashPath, hashQuery] = rawHash.split('?');
+      const hashParams = new URLSearchParams(hashQuery || '');
+      const searchParams = new URLSearchParams(window.location.search);
+      const refFromUrl = (hashParams.get('ref') || searchParams.get('ref') || '').trim();
+
+      if (refFromUrl) {
+        setPendingReferralCode(refFromUrl);
+        try {
+          sessionStorage.setItem('gtc_referral_code', refFromUrl);
+        } catch (e) {}
+      }
+
+      const normalizedPath = hashPath || '/';
+      // If a visitor opens a bare link with ?ref=CODE, take them straight to Student Registration
+      if (normalizedPath === '/' && refFromUrl) {
+        window.location.hash = `/student-signup?ref=${encodeURIComponent(refFromUrl)}`;
+        setCurrentPath('/student-signup');
+        return;
+      }
+      setCurrentPath(normalizedPath);
     };
 
-    if (window.location.hash) {
-      handleHashChange();
-    }
+    handleHashChange();
 
     window.addEventListener('hashchange', handleHashChange);
 
-    // Fetch server-synced application data
-    fetch('/api/data')
-      .then(res => res.json())
-      .then(data => {
-        if (data && Object.keys(data).length > 0) {
-          if (data.courses) { setCourses(data.courses); localStorage.setItem('gtc_courses', JSON.stringify(data.courses)); }
-          if (data.students) { setStudents(data.students); localStorage.setItem('gtc_students', JSON.stringify(data.students)); }
-          if (data.results) { setResults(data.results); localStorage.setItem('gtc_results', JSON.stringify(data.results)); }
-          if (data.certificates) { setCertificates(data.certificates); localStorage.setItem('gtc_certificates', JSON.stringify(data.certificates)); }
-          if (data.typingTests) { setTypingTests(data.typingTests); localStorage.setItem('gtc_typing_tests', JSON.stringify(data.typingTests)); }
-          if (data.typingPassages) { setTypingPassages(data.typingPassages); localStorage.setItem('gtc_typing_passages', JSON.stringify(data.typingPassages)); }
-          if (data.wfhApps) { setWfhApps(data.wfhApps); localStorage.setItem('gtc_wfh_apps', JSON.stringify(data.wfhApps)); }
-          if (data.enquiries) { setEnquiries(data.enquiries); localStorage.setItem('gtc_enquiries', JSON.stringify(data.enquiries)); }
-          if (data.announcements) { setAnnouncements(data.announcements); localStorage.setItem('gtc_announcements', JSON.stringify(data.announcements)); }
-          if (data.media) { setMedia(data.media); localStorage.setItem('gtc_media', JSON.stringify(data.media)); }
-          if (data.logs) { setLogs(data.logs); localStorage.setItem('gtc_logs', JSON.stringify(data.logs)); }
-          if (data.settings) {
-            const merged = { ...INITIAL_SETTINGS, ...data.settings };
-            setSettings(merged);
-            localStorage.setItem('gtc_settings', JSON.stringify(merged));
-          }
+    // Real-time synchronization via Google Cloud Firestore
+    const unsubscribeCloud = subscribeToCloudData(
+      (data) => {
+        if (data.courses) { 
+          setCourses(data.courses); 
+          safeSetStorage('gtc_courses', data.courses); 
         }
+        if (data.students) { 
+          setStudents(data.students); 
+          safeSetStorage('gtc_students', data.students); 
+        }
+        if (data.results) {
+          const incomingResults = data.results;
+          setResults(incomingResults);
+          safeSetStorage('gtc_results', incomingResults);
+        }
+        if (data.certificates) { 
+          setCertificates(data.certificates); 
+          safeSetStorage('gtc_certificates', data.certificates); 
+        }
+        if (data.typingTests) { 
+          setTypingTests(data.typingTests); 
+          safeSetStorage('gtc_typing_tests', data.typingTests); 
+        }
+        if (data.typingPassages) { 
+          setTypingPassages(data.typingPassages); 
+          safeSetStorage('gtc_typing_passages', data.typingPassages); 
+        }
+        if (data.wfhApps) { 
+          setWfhApps(data.wfhApps); 
+          safeSetStorage('gtc_wfh_apps', data.wfhApps); 
+        }
+        if (data.enquiries) { 
+          setEnquiries(data.enquiries); 
+          safeSetStorage('gtc_enquiries', data.enquiries); 
+        }
+        if (data.announcements) { 
+          setAnnouncements(data.announcements); 
+          safeSetStorage('gtc_announcements', data.announcements); 
+        }
+        if (data.media) {
+          const incomingMedia = data.media;
+          setMedia(incomingMedia);
+          safeSetStorage('gtc_media', incomingMedia);
+        }
+        if (data.logs) { 
+          setLogs(data.logs); 
+          safeSetStorage('gtc_logs', data.logs); 
+        }
+        if (data.settings) {
+          const merged = { ...INITIAL_SETTINGS, ...data.settings };
+          setSettings(merged);
+          safeSetStorage('gtc_settings', merged);
+        }
+      },
+      () => ({
+        courses,
+        students,
+        results,
+        certificates,
+        typingTests,
+        typingPassages,
+        wfhApps,
+        enquiries,
+        announcements,
+        media,
+        logs,
+        settings,
       })
-      .catch(() => {});
+    );
 
-    return () => window.removeEventListener('hashchange', handleHashChange);
+    return () => {
+      window.removeEventListener('hashchange', handleHashChange);
+      unsubscribeCloud();
+    };
   }, []);
 
   const handleNavigate = (path: string) => {
     window.location.hash = path;
-    setCurrentPath(path);
+    setCurrentPath(path.split('?')[0] || '/');
   };
 
   const logAction = (action: string, details: string) => {
@@ -252,78 +395,116 @@ export default function App() {
     };
     const updated = [newLog, ...logs];
     setLogs(updated);
-    localStorage.setItem('gtc_logs', JSON.stringify(updated));
+    safeSetStorage('gtc_logs', updated);
     syncAppData({ logs: updated });
   };
 
   const handleUpdateCourses = (newC: any[]) => {
     setCourses(newC);
-    localStorage.setItem('gtc_courses', JSON.stringify(newC));
+    safeSetStorage('gtc_courses', newC);
     syncAppData({ courses: newC });
   };
 
   const handleUpdateStudents = (newS: any[]) => {
     setStudents(newS);
-    localStorage.setItem('gtc_students', JSON.stringify(newS));
+    safeSetStorage('gtc_students', newS);
     syncAppData({ students: newS });
   };
 
   const handleUpdateResults = (newR: any[]) => {
+    const currentIds = new Set((newR || []).map(r => r.id));
+    results.forEach((r: any) => {
+      if (r && r.id && !currentIds.has(r.id)) {
+        deletedResultIdsRef.current.add(r.id);
+        deleteDocumentFromFirestore('results', r.id);
+      }
+    });
+
     setResults(newR);
-    localStorage.setItem('gtc_results', JSON.stringify(newR));
+    safeSetStorage('gtc_results', newR);
     syncAppData({ results: newR });
+    newR.forEach((r: any) => {
+      if (r && r.id) {
+        saveResultToFirestore(r);
+      }
+    });
   };
 
   const handleUpdateCertificates = (newC: any[]) => {
     setCertificates(newC);
-    localStorage.setItem('gtc_certificates', JSON.stringify(newC));
+    safeSetStorage('gtc_certificates', newC);
     syncAppData({ certificates: newC });
   };
 
   const handleUpdateTypingTests = (newT: any[]) => {
     setTypingTests(newT);
-    localStorage.setItem('gtc_typing_tests', JSON.stringify(newT));
+    safeSetStorage('gtc_typing_tests', newT);
     syncAppData({ typingTests: newT });
   };
 
   const handleUpdateTypingPassages = (newP: TypingPassage[]) => {
+    const nextIds = new Set((newP || []).map(p => p.id));
+    (typingPassages || []).forEach((oldP: TypingPassage) => {
+      if (oldP && oldP.id && !nextIds.has(oldP.id)) {
+        deleteDocumentFromFirestore('typing_passages', oldP.id);
+      }
+    });
+
+    const oldMap = new Map<string, string>();
+    (typingPassages || []).forEach((oldP: TypingPassage) => {
+      if (oldP && oldP.id) oldMap.set(oldP.id, JSON.stringify(oldP));
+    });
+
+    (newP || []).forEach((p: TypingPassage) => {
+      if (p && p.id && oldMap.get(p.id) !== JSON.stringify(p)) {
+        saveTypingPassageToFirestore(p);
+      }
+    });
+
     setTypingPassages(newP);
-    localStorage.setItem('gtc_typing_passages', JSON.stringify(newP));
+    safeSetStorage('gtc_typing_passages', newP);
     syncAppData({ typingPassages: newP });
   };
 
   const handleUpdateWfhApps = (newW: any[]) => {
     setWfhApps(newW);
-    localStorage.setItem('gtc_wfh_apps', JSON.stringify(newW));
+    safeSetStorage('gtc_wfh_apps', newW);
     syncAppData({ wfhApps: newW });
   };
 
   const handleUpdateEnquiries = (newE: any[]) => {
     setEnquiries(newE);
-    localStorage.setItem('gtc_enquiries', JSON.stringify(newE));
+    safeSetStorage('gtc_enquiries', newE);
     syncAppData({ enquiries: newE });
   };
 
   const handleUpdateAnnouncements = (newA: any[]) => {
     setAnnouncements(newA);
-    localStorage.setItem('gtc_announcements', JSON.stringify(newA));
+    safeSetStorage('gtc_announcements', newA);
     syncAppData({ announcements: newA });
   };
 
   const handleUpdateMedia = (newM: any[]) => {
     setMedia(newM);
-    localStorage.setItem('gtc_media', JSON.stringify(newM));
+    safeSetStorage('gtc_media', newM);
     syncAppData({ media: newM });
+    newM.forEach((item: any) => {
+      if (item && item.id) {
+        saveMediaToIndexedDB(item);
+      }
+    });
   };
 
   const handleUpdateSettings = (newSt: any) => {
     setSettings(newSt);
-    localStorage.setItem('gtc_settings', JSON.stringify(newSt));
+    latestDataRef.current.settings = newSt;
+    safeSetStorage('gtc_settings', newSt);
     fetch('/api/settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(newSt)
     }).catch(() => {});
+    saveSettingsToFirestore(newSt);
     syncAppData({ settings: newSt });
   };
 
@@ -374,7 +555,7 @@ export default function App() {
             />
           );
         case '/admin/students':
-          return <AdminStudents students={students} onUpdateStudents={handleUpdateStudents} onLogAction={logAction} />;
+          return <AdminStudents students={students} onUpdateStudents={handleUpdateStudents} onLogAction={logAction} settings={settings} />;
         case '/admin/courses':
           return <AdminCourses courses={courses} onUpdateCourses={handleUpdateCourses} onLogAction={logAction} />;
         case '/admin/results':
@@ -422,10 +603,22 @@ export default function App() {
         currentPath={currentPath} 
         onNavigate={handleNavigate} 
         adminUser={adminUser}
+        adminEmail={settings.adminEmail}
+        currentAdminPassword={settings.adminPassword}
+        onChangeAdminPassword={(newPassword, newEmail) => {
+          const updatedSettings = {
+            ...settings,
+            adminEmail: newEmail || settings.adminEmail || 'admin@googletypingclasses.com',
+            adminPassword: newPassword
+          };
+          handleUpdateSettings(updatedSettings);
+          logAction('Admin Password Updated', `Admin login credentials updated for ${updatedSettings.adminEmail}`);
+        }}
         onAdminLogout={() => {
           logAction('Admin Logout', 'Logged out of admin console.');
           setAdminUser(null);
           localStorage.removeItem('gtc_admin_user');
+          sessionStorage.removeItem('gtc_admin_user');
           handleNavigate('/admin/login');
         }}
       >
@@ -438,7 +631,7 @@ export default function App() {
   const renderPublicPage = () => {
     switch (currentPath) {
       case '/':
-        return <Home onNavigate={handleNavigate} courses={courses} announcements={announcements} media={media} />;
+        return <Home onNavigate={handleNavigate} courses={courses} announcements={announcements} media={media} settings={settings} />;
       case '/courses':
         return <Courses onNavigate={handleNavigate} courses={courses} />;
       case '/typing':
@@ -456,6 +649,7 @@ export default function App() {
           const updated = [app, ...wfhApps];
           setWfhApps(updated);
           localStorage.setItem('gtc_wfh_apps', JSON.stringify(updated));
+          syncAppData({ wfhApps: updated });
         }} />;
       case '/student-login':
         return <StudentLogin onNavigate={handleNavigate} onLogin={(userData) => {
@@ -463,31 +657,61 @@ export default function App() {
           localStorage.setItem('gtc_student_user', JSON.stringify(userData));
         }} />;
       case '/student-signup':
-        return <StudentSignup onNavigate={handleNavigate} courses={courses} onLogin={(userData) => {
-          setUser(userData);
-          localStorage.setItem('gtc_student_user', JSON.stringify(userData));
-          const newSt = { ...userData, status: 'Active' };
-          const updatedSt = [newSt, ...students];
-          setStudents(updatedSt);
-          localStorage.setItem('gtc_students', JSON.stringify(updatedSt));
-        }} />;
+        return <StudentSignup
+          onNavigate={handleNavigate}
+          courses={courses}
+          initialReferralCode={pendingReferralCode}
+          onLogin={(userData) => {
+            setUser(userData);
+            setPendingReferralCode('');
+            try {
+              sessionStorage.removeItem('gtc_referral_code');
+            } catch (e) {}
+            localStorage.setItem('gtc_student_user', JSON.stringify(userData));
+            const newSt = { ...userData, status: 'Active' };
+            const updatedSt = [newSt, ...students];
+            setStudents(updatedSt);
+            localStorage.setItem('gtc_students', JSON.stringify(updatedSt));
+            saveStudentToFirestore(newSt);
+            syncAppData({ students: updatedSt });
+          }}
+        />;
       case '/student-dashboard':
-        return <StudentDashboard user={user} onNavigate={handleNavigate} onLogout={() => {
-          setUser(null);
-          localStorage.removeItem('gtc_student_user');
-          handleNavigate('/');
-        }} />;
+        return <StudentDashboard
+          user={user}
+          settings={settings}
+          students={students}
+          onNavigate={handleNavigate}
+          onUpdateUser={(updatedUser) => {
+            setUser(updatedUser);
+            localStorage.setItem('gtc_student_user', JSON.stringify(updatedUser));
+            const updatedList = students.map((st: any) =>
+              st.id === updatedUser.id ? { ...st, ...updatedUser } : st
+            );
+            setStudents(updatedList);
+            safeSetStorage('gtc_students', updatedList);
+            saveStudentToFirestore(updatedUser);
+            syncAppData({ students: updatedList });
+          }}
+          onLogout={() => {
+            setUser(null);
+            localStorage.removeItem('gtc_student_user');
+            handleNavigate('/');
+          }}
+        />;
       case '/typing-test':
         return <TypingTest onNavigate={handleNavigate} user={user} passages={typingPassages} onSaveTestScore={(score) => {
           const updated = [score, ...typingTests];
           setTypingTests(updated);
           localStorage.setItem('gtc_typing_tests', JSON.stringify(updated));
+          syncAppData({ typingTests: updated });
         }} />;
       case '/contact':
         return <Contact onNavigate={handleNavigate} settings={settings} onAddEnquiry={(enq) => {
           const updated = [enq, ...enquiries];
           setEnquiries(updated);
           localStorage.setItem('gtc_enquiries', JSON.stringify(updated));
+          syncAppData({ enquiries: updated });
         }} />;
       case '/privacy-policy':
         return <PrivacyPolicy onNavigate={handleNavigate} />;

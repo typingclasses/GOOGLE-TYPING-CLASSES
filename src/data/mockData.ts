@@ -261,7 +261,7 @@ export const INITIAL_MEDIA: MediaItem[] = [
     id: 'MED-001',
     name: 'Google-Typing-Classes-Official-Banner.jpg',
     type: 'image',
-    url: officialBannerImg,
+    url: '/official_gtc_banner_1790423250991.jpg',
     size: '1.8 MB',
     uploadDate: '26 Sep 2026'
   }
@@ -315,7 +315,11 @@ export const INITIAL_SETTINGS: InstituteSettings = {
   instagramUrl: 'https://instagram.com/googletypingclasses',
   telegramUrl: 'https://t.me/googletypingclasses',
   adminEmail: 'admin@googletypingclasses.com',
-  adminPassword: 'admin123'
+  adminPassword: 'admin123',
+  referralEnabled: true,
+  referralEarningPercent: 10,
+  referralGiftTitle: 'Referral Gift Reward',
+  referralGiftNote: 'Apne doston ko institute refer karein. Har safal admission par aapko gift ke rup me referral earning % diya jayega.'
 };
 
 export const FAQS_DATA: FAQItem[] = [

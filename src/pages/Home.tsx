@@ -11,8 +11,6 @@ import {
   Users, 
   Activity, 
   Target, 
-  FileText,
-  ChevronDown,
   Sparkles,
   Bell,
   ChevronLeft,
@@ -23,7 +21,6 @@ import {
   Upload,
   Camera
 } from 'lucide-react';
-import { FAQS_DATA } from '../data/mockData';
 import { OfficialAdmissionBanner } from '../components/OfficialAdmissionBanner';
 
 // Local institute images for sliding carousel
@@ -37,10 +34,10 @@ interface HomeProps {
   courses?: any[];
   announcements?: any[];
   media?: any[];
+  settings?: any;
 }
 
-export const Home: React.FC<HomeProps> = ({ onNavigate, courses, announcements, media }) => {
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
+export const Home: React.FC<HomeProps> = ({ onNavigate, courses, announcements, media, settings }) => {
   const displayCourses = courses || [];
   const displayAnnouncements = announcements || [];
   const displayMedia = (media || []).filter(m => m.type !== 'pdf');
@@ -165,8 +162,25 @@ export const Home: React.FC<HomeProps> = ({ onNavigate, courses, announcements, 
     }
   ];
 
+  // Custom uploaded hero & admission banner items for slider
+  const customHeroItem = settings?.heroImageUrl ? [{
+    url: settings.heroImageUrl,
+    badge: 'Institute Hero Showcase',
+    title: 'Google Typing Classes, Patna',
+    desc: 'Premier Computer & Typing Institute Campus'
+  }] : [];
+
+  const customNoticeItem = settings?.bannerImageUrl ? [{
+    url: settings.bannerImageUrl,
+    badge: 'Official Admission Banner',
+    title: 'Admission Open 2026 Batch',
+    desc: 'Special Discount & New Batch Announcement'
+  }] : [];
+
   // Combine default photos with any custom media images uploaded
   const sliderItems = [
+    ...customHeroItem,
+    ...customNoticeItem,
     ...baseSliderItems,
     ...displayMedia.map(m => ({
       url: m.url,
@@ -178,6 +192,8 @@ export const Home: React.FC<HomeProps> = ({ onNavigate, courses, announcements, 
 
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
+
+  const safeSlide = sliderItems.length > 0 ? currentSlide % sliderItems.length : 0;
 
   // Auto-play sliding every 3.5s (pauses on hover)
   useEffect(() => {
@@ -196,10 +212,6 @@ export const Home: React.FC<HomeProps> = ({ onNavigate, courses, announcements, 
     setCurrentSlide((prev) => (prev - 1 + sliderItems.length) % sliderItems.length);
   };
 
-  const toggleFaq = (idx: number) => {
-    setOpenFaq(openFaq === idx ? null : idx);
-  };
-
   return (
     <div className="min-h-screen bg-slate-50">
       {/* Active Announcement Banner */}
@@ -210,9 +222,22 @@ export const Home: React.FC<HomeProps> = ({ onNavigate, courses, announcements, 
         </div>
       )}
 
-      {/* Official Admission Banner as Top Hero */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-6 pb-2 relative z-20">
-        <OfficialAdmissionBanner onNavigate={onNavigate} />
+      {/* Custom Hero Banner (if uploaded by Admin) */}
+      {settings?.heroImageUrl && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-6 pb-2 relative z-20">
+          <div className="w-full bg-slate-900 rounded-3xl shadow-xl overflow-hidden border-2 border-indigo-100 group relative">
+            <img 
+              src={settings.heroImageUrl} 
+              alt="Google Typing Classes Patna Hero Banner" 
+              className="w-full h-auto object-cover max-h-[500px] transition-transform duration-700 group-hover:scale-[1.01]"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Official Admission Banner */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-4 pb-2 relative z-20">
+        <OfficialAdmissionBanner onNavigate={onNavigate} settings={settings} />
       </div>
 
       {/* Popular Courses Section */}
@@ -310,7 +335,9 @@ export const Home: React.FC<HomeProps> = ({ onNavigate, courses, announcements, 
               <div className="w-12 h-12 bg-emerald-500/20 text-emerald-400 rounded-2xl flex items-center justify-center font-bold text-xl">
                 03
               </div>
-              <h3 className="text-lg font-bold">Bilingual Typing Mastery</h3>
+              <h3 className="text-xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-200">
+                Bilingual Typing Mastery
+              </h3>
               <p className="text-slate-400 text-sm">
                 Expert training in English Typing, Hindi Typing (Kruti Dev / Gail), and Shorthand with high accuracy focus.
               </p>
@@ -329,156 +356,151 @@ export const Home: React.FC<HomeProps> = ({ onNavigate, courses, announcements, 
         </div>
       </section>
 
-      {/* 2-COLUMN SECTION: FAQ ON LEFT, SLIDING IMAGES ON RIGHT */}
-      <section className="py-16 sm:py-20 px-4 sm:px-8 max-w-7xl mx-auto">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-          
-          {/* LEFT COLUMN: COMPACT FREQUENTLY ASKED QUESTIONS */}
-          <div className="lg:col-span-7 space-y-6">
-            <div className="space-y-3">
-              <div className="inline-flex items-center gap-2 bg-orange-500/10 border border-orange-500/20 px-3.5 py-1.5 rounded-full text-orange-600 text-xs font-extrabold">
-                <FileText className="w-4 h-4 text-orange-500" />
-                <span>Got Questions?</span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                Frequently Asked Questions
-              </h2>
-              <p className="text-slate-600 text-xs sm:text-sm">
-                Everything you need to know about admissions, typing batches, and certificates.
-              </p>
+      {/* FULL-WIDTH SLIDE SHOWCASE SECTION */}
+      <section className="py-12 sm:py-16 px-4 sm:px-8 max-w-7xl mx-auto space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
+            <div className="w-9 h-9 rounded-xl bg-blue-600/10 text-blue-600 flex items-center justify-center shrink-0">
+              <ImageIcon className="w-5 h-5" />
             </div>
-
-            <div className="space-y-2.5">
-              {FAQS_DATA.map((faq, idx) => (
-                <div 
-                  key={faq.id} 
-                  className="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-sm hover:border-blue-300 transition-all"
-                >
-                  <button
-                    onClick={() => toggleFaq(idx)}
-                    className="w-full px-4 sm:px-5 py-3 text-left font-bold text-slate-900 text-xs sm:text-sm flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
-                  >
-                    <span className="leading-snug">{faq.question}</span>
-                    <ChevronDown 
-                      className={`w-4 h-4 shrink-0 text-slate-400 transition-transform duration-200 ${
-                        openFaq === idx ? 'rotate-180 text-blue-600 font-bold' : ''
-                      }`} 
-                    />
-                  </button>
-                  {openFaq === idx && (
-                    <div className="px-4 sm:px-5 pb-4 text-slate-600 text-xs sm:text-sm leading-relaxed border-t border-slate-100 pt-3 bg-slate-50/50">
-                      {faq.answer}
-                    </div>
-                  )}
-                </div>
-              ))}
+            <div>
+              <h2 className="leading-tight">Institute Campus &amp; Lab Highlights</h2>
+              <p className="text-xs font-medium text-slate-500">Explore our typing lab, live batches, certifications &amp; events</p>
             </div>
           </div>
+          <span className="self-start sm:self-auto text-xs font-mono font-bold text-slate-600 bg-white border border-slate-200 px-3 py-1 rounded-full shadow-sm">
+            {safeSlide + 1} / {sliderItems.length}
+          </span>
+        </div>
 
-          {/* RIGHT COLUMN: SLIDING IMAGE CAROUSEL */}
-          <div className="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2 text-xs font-bold text-slate-700 uppercase tracking-wider">
-                <ImageIcon className="w-4 h-4 text-blue-600" />
-                <span>Institute Campus & Lab Highlights</span>
-              </div>
-              <span className="text-[11px] font-mono font-bold text-slate-500 bg-white border border-slate-200 px-2 py-0.5 rounded-full shadow-sm">
-                {currentSlide + 1} / {sliderItems.length}
-              </span>
-            </div>
-
-            {/* Slider Container */}
-            <div 
-              className="relative w-full h-80 sm:h-96 rounded-3xl overflow-hidden shadow-xl border border-slate-200 group bg-slate-950"
-              onMouseEnter={() => setIsHovered(true)}
-              onMouseLeave={() => setIsHovered(false)}
+        {/* Full-Width Slider Container */}
+        <div 
+          className="relative w-full h-[300px] sm:h-[420px] lg:h-[520px] rounded-3xl overflow-hidden shadow-2xl border border-slate-200 group bg-slate-950"
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
+        >
+          {/* Slides */}
+          {sliderItems.map((slide, index) => (
+            <div
+              key={index}
+              className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
+                index === safeSlide ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
+              }`}
             >
-              {/* Slides */}
-              {sliderItems.map((slide, index) => (
-                <div
-                  key={index}
-                  className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
-                    index === currentSlide ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
-                  }`}
-                >
-                  <img
-                    src={slide.url}
-                    alt={slide.title}
-                    className="w-full h-full object-cover transform scale-100 group-hover:scale-105 transition-transform duration-1000"
-                  />
-                  {/* Subtle Gradient Overlay for Text Readability */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent" />
+              <img
+                src={slide.url}
+                alt={slide.title}
+                className="w-full h-full object-cover object-[center_25%] transform scale-100 group-hover:scale-[1.03] transition-transform duration-1000"
+              />
+              {/* Subtle Gradient Overlay for Text Readability */}
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/25 to-transparent" />
 
-                  {/* Caption Content */}
-                  <div className="absolute bottom-0 inset-x-0 p-5 sm:p-6 text-white space-y-1.5 z-20">
-                    <span className="inline-block bg-blue-600/90 backdrop-blur-md text-white text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-md shadow-sm">
-                      {slide.badge}
-                    </span>
-                    <h3 className="text-base sm:text-lg font-black text-white leading-snug drop-shadow-sm">
-                      {slide.title}
-                    </h3>
-                    <p className="text-xs text-slate-200 line-clamp-2 drop-shadow-sm">
-                      {slide.desc}
-                    </p>
-                  </div>
-                </div>
-              ))}
+              {/* Caption Content */}
+              <div className="absolute bottom-0 inset-x-0 p-6 sm:p-10 text-white space-y-2 z-20 max-w-3xl">
+                <span className="inline-block bg-blue-600/90 backdrop-blur-md text-white text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-md shadow-sm">
+                  {slide.badge}
+                </span>
+                <h3 className="text-xl sm:text-3xl font-black text-white leading-tight drop-shadow-sm">
+                  {slide.title}
+                </h3>
+                <p className="text-xs sm:text-base text-slate-200 line-clamp-2 drop-shadow-sm">
+                  {slide.desc}
+                </p>
+              </div>
+            </div>
+          ))}
 
-              {/* Prev / Next Buttons */}
+          {/* Prev / Next Buttons */}
+          {sliderItems.length > 1 && (
+            <>
               <button
                 type="button"
                 onClick={prevSlide}
-                className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-slate-900/60 hover:bg-slate-900 text-white backdrop-blur-md flex items-center justify-center transition-all opacity-80 hover:opacity-100 hover:scale-105"
-                title="Previous Image"
+                className="absolute left-3 sm:left-5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-slate-900/65 hover:bg-slate-900 text-white backdrop-blur-md flex items-center justify-center transition-all opacity-85 hover:opacity-100 hover:scale-105 cursor-pointer"
+                title="Previous Slide"
+                aria-label="Previous Slide"
               >
-                <ChevronLeft className="w-5 h-5" />
+                <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
               </button>
               <button
                 type="button"
                 onClick={nextSlide}
-                className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-slate-900/60 hover:bg-slate-900 text-white backdrop-blur-md flex items-center justify-center transition-all opacity-80 hover:opacity-100 hover:scale-105"
-                title="Next Image"
+                className="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-20 w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-slate-900/65 hover:bg-slate-900 text-white backdrop-blur-md flex items-center justify-center transition-all opacity-85 hover:opacity-100 hover:scale-105 cursor-pointer"
+                title="Next Slide"
+                aria-label="Next Slide"
               >
-                <ChevronRight className="w-5 h-5" />
+                <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
               </button>
+            </>
+          )}
 
-              {/* Dot Indicators */}
-              <div className="absolute bottom-3 right-4 z-20 flex items-center gap-1.5">
-                {sliderItems.map((_, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setCurrentSlide(idx)}
-                    className={`h-2 rounded-full transition-all duration-300 ${
-                      idx === currentSlide ? 'w-6 bg-blue-500' : 'w-2 bg-white/50 hover:bg-white'
-                    }`}
-                    title={`Go to slide ${idx + 1}`}
-                  />
-                ))}
-              </div>
+          {/* Dot Indicators */}
+          {sliderItems.length > 1 && (
+            <div className="absolute bottom-5 sm:bottom-8 right-5 sm:right-8 z-20 flex items-center gap-2">
+              {sliderItems.map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setCurrentSlide(idx)}
+                  className={`h-2.5 rounded-full transition-all duration-300 cursor-pointer ${
+                    idx === safeSlide ? 'w-8 bg-blue-500' : 'w-2.5 bg-white/55 hover:bg-white'
+                  }`}
+                  title={`Go to slide ${idx + 1}`}
+                  aria-label={`Go to slide ${idx + 1}`}
+                />
+              ))}
             </div>
+          )}
+        </div>
 
-            {/* Quick Action card below slider */}
-            <div className="bg-gradient-to-r from-blue-900 to-indigo-900 rounded-2xl p-4 text-white flex items-center justify-between gap-3 shadow-md">
-              <div className="space-y-0.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-blue-300">
-                  Govt. Approved Institute
-                </span>
-                <p className="text-xs font-bold text-slate-100">
-                  Admissions Open for New Typing Batches
-                </p>
-              </div>
+        {/* Clickable Thumbnail Strip */}
+        {sliderItems.length > 1 && (
+          <div className="flex items-center gap-3 overflow-x-auto pb-1">
+            {sliderItems.map((slide, idx) => (
               <button
+                key={idx}
                 type="button"
-                onClick={() => onNavigate('/contact')}
-                className="bg-amber-400 hover:bg-amber-500 text-blue-950 font-bold text-xs px-3.5 py-2 rounded-xl transition-all shadow-sm shrink-0 flex items-center gap-1"
+                onClick={() => setCurrentSlide(idx)}
+                className={`relative shrink-0 w-28 sm:w-36 h-16 sm:h-20 rounded-xl overflow-hidden border-2 transition-all cursor-pointer ${
+                  idx === safeSlide
+                    ? 'border-blue-600 ring-2 ring-blue-500/30 opacity-100 scale-[1.02]'
+                    : 'border-slate-200 opacity-65 hover:opacity-100'
+                }`}
+                title={slide.title}
               >
-                <span>Join Now</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <img
+                  src={slide.url}
+                  alt={slide.title}
+                  className="w-full h-full object-cover object-[center_25%]"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/80 to-transparent px-1.5 py-1">
+                  <span className="block text-[9px] font-bold text-white truncate text-left">
+                    {slide.title}
+                  </span>
+                </div>
               </button>
-            </div>
+            ))}
           </div>
+        )}
 
+        {/* Full-Width Admission Action Bar */}
+        <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-blue-900 rounded-2xl p-5 sm:p-6 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
+          <div className="space-y-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-blue-300">
+              Govt. Approved Institute
+            </span>
+            <p className="text-sm sm:text-base font-extrabold text-white">
+              Admissions Open for New Typing Batches — Book Your Free Demo Class Today
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('/contact')}
+            className="self-start sm:self-auto bg-amber-400 hover:bg-amber-500 text-blue-950 font-extrabold text-xs sm:text-sm px-6 py-3 rounded-xl transition-all shadow-sm shrink-0 flex items-center gap-2 cursor-pointer"
+          >
+            <span>Join Now</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
         </div>
       </section>
 

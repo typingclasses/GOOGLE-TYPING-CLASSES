@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Settings, 
   CheckCircle, 
@@ -15,9 +15,67 @@ import {
   Trash2,
   Plus,
   Camera,
-  Star
+  Star,
+  Eye,
+  EyeOff,
+  Check,
+  Gift,
+  AlertCircle
 } from 'lucide-react';
 import { InstituteSettings } from '../../types';
+import { saveAppDataToCloud } from '../../services/cloudSync';
+
+function resizeImageToDataUrl(file: File, maxWidth = 300, maxHeight = 300, quality = 0.88): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target?.result as string;
+      if (!dataUrl) {
+        resolve('');
+        return;
+      }
+      if (file.type.includes('svg')) {
+        resolve(dataUrl);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          let width = img.width;
+          let height = img.height;
+          if (width > height) {
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+          } else {
+            if (height > maxHeight) {
+              width = Math.round((width * maxHeight) / height);
+              height = maxHeight;
+            }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0, width, height);
+            const format = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+            resolve(canvas.toDataURL(format, quality));
+            return;
+          }
+        } catch (err) {
+          console.warn('Canvas resize fallback', err);
+        }
+        resolve(dataUrl);
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    };
+    reader.onerror = () => resolve('');
+    reader.readAsDataURL(file);
+  });
+}
 
 interface AdminSettingsProps {
   settings: InstituteSettings;
@@ -28,6 +86,24 @@ interface AdminSettingsProps {
 export const AdminSettings: React.FC<AdminSettingsProps> = ({ settings, onUpdateSettings, onLogAction }) => {
   const [form, setForm] = useState<InstituteSettings>(settings);
   const [saved, setSaved] = useState(false);
+  const [logoNotice, setLogoNotice] = useState('');
+  const [passwordStatus, setPasswordStatus] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [heroNotice, setHeroNotice] = useState('');
+  const [bannerNotice, setBannerNotice] = useState('');
+  const [referralNotice, setReferralNotice] = useState('');
+  const [heroUploading, setHeroUploading] = useState(false);
+  const [bannerUploading, setBannerUploading] = useState(false);
+  const [currentPasswordInput, setCurrentPasswordInput] = useState('');
+  const [newPasswordInput, setNewPasswordInput] = useState('');
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const logoInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setForm(settings);
+  }, [settings]);
 
   // Success Stories / Feedback state in settings
   const [feedbacks, setFeedbacks] = useState<any[]>(() => {
@@ -129,43 +205,229 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ settings, onUpdate
     }
   };
 
-  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLogoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (uploadEvent) => {
-        if (uploadEvent.target?.result) {
-          setForm({ ...form, logoUrl: uploadEvent.target.result as string });
-        }
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+
+    try {
+      setLogoNotice('Reading and saving logo...');
+      const resized = await resizeImageToDataUrl(file, 300, 300, 0.9);
+      if (!resized) {
+        setLogoNotice('Error: Could not read image file.');
+        return;
+      }
+      const updated = { ...form, logoUrl: resized };
+      setForm(updated);
+      onUpdateSettings(updated);
+
+      try {
+        localStorage.setItem('gtc_settings', JSON.stringify(updated));
+        fetch('/api/settings', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updated)
+        }).catch(() => {});
+      } catch (err) {}
+
+      setTimeout(() => {
+        onLogAction('Logo Updated', `Brand logo updated from file: ${file.name}`);
+      }, 150);
+
+      setLogoNotice('Logo updated and saved successfully!');
+      setTimeout(() => setLogoNotice(''), 5000);
+    } catch (err: any) {
+      setLogoNotice('Error processing image: ' + (err?.message || 'unknown'));
     }
   };
 
-  const handleHeroImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleResetLogo = () => {
+    const updated = { ...form, logoUrl: '' };
+    setForm(updated);
+    onUpdateSettings(updated);
+    try {
+      localStorage.setItem('gtc_settings', JSON.stringify(updated));
+      fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updated)
+      }).catch(() => {});
+    } catch (err) {}
+
+    setTimeout(() => {
+      onLogAction('Logo Reset', 'Reset logo to default symbol.');
+    }, 150);
+
+    setLogoNotice('Logo reset to default.');
+    setTimeout(() => setLogoNotice(''), 3000);
+  };
+
+  const handleSavePasswordOnly = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const activePass = (settings.adminPassword || 'admin123').trim();
+    const activeEmail = (settings.adminEmail || 'admin@googletypingclasses.com').trim();
+    const cleanEmail = (form.adminEmail || activeEmail).trim();
+    const cleanCurrent = currentPasswordInput.trim();
+    const cleanNew = newPasswordInput.trim();
+    const cleanConfirm = confirmPasswordInput.trim();
+
+    if (!cleanCurrent) {
+      setPasswordStatus({ type: 'error', message: 'Please enter your current password to continue.' });
+      return;
+    }
+    if (cleanCurrent !== activePass) {
+      setPasswordStatus({ type: 'error', message: 'Current password is incorrect.' });
+      return;
+    }
+    const emailChanged = cleanEmail.toLowerCase() !== activeEmail.toLowerCase();
+    if (!cleanNew && !emailChanged) {
+      setPasswordStatus({ type: 'error', message: 'Enter a new password (min 6 chars) or update the login email.' });
+      return;
+    }
+    if (cleanNew) {
+      if (cleanNew.length < 6) {
+        setPasswordStatus({ type: 'error', message: 'New password must be at least 6 characters.' });
+        return;
+      }
+      if (cleanNew !== cleanConfirm) {
+        setPasswordStatus({ type: 'error', message: 'New password and confirm password do not match.' });
+        return;
+      }
+    }
+
+    const updated = {
+      ...form,
+      adminEmail: cleanEmail,
+      adminPassword: cleanNew || activePass
+    };
+    setForm(updated);
+    onUpdateSettings(updated);
+    setCurrentPasswordInput('');
+    setNewPasswordInput('');
+    setConfirmPasswordInput('');
+    onLogAction('Admin Password Updated', `Admin login credentials updated for ${updated.adminEmail}`);
+    setPasswordStatus({
+      type: 'success',
+      message: cleanNew
+        ? 'Admin password updated successfully! Old password is now disabled.'
+        : 'Admin login email updated successfully!'
+    });
+    setTimeout(() => setPasswordStatus(null), 5000);
+  };
+
+  const handleSaveReferralSettings = () => {
+    const rawPercent = Number(form.referralEarningPercent ?? 10);
+    const clampedPercent = Number.isFinite(rawPercent) ? Math.min(100, Math.max(0, rawPercent)) : 10;
+    const updated: InstituteSettings = {
+      ...form,
+      referralEnabled: form.referralEnabled !== false,
+      referralEarningPercent: clampedPercent,
+      referralGiftTitle: (form.referralGiftTitle || 'Referral Gift Reward').trim(),
+      referralGiftNote: (form.referralGiftNote || 'Apne doston ko institute refer karein. Har safal admission par aapko gift ke rup me referral earning % diya jayega.').trim(),
+    };
+    setForm(updated);
+    onUpdateSettings(updated);
+    onLogAction(
+      'Referral Gift Settings Updated',
+      `Updated referral gift program: ${updated.referralEnabled ? 'Enabled' : 'Disabled'}, Earning: ${clampedPercent}%`
+    );
+    setReferralNotice(`✓ Referral Gift Setting saved! (${clampedPercent}% Gift Reward)`);
+    setTimeout(() => setReferralNotice(''), 4500);
+  };
+
+  const handleHeroImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (uploadEvent) => {
-        if (uploadEvent.target?.result) {
-          setForm({ ...form, heroImageUrl: uploadEvent.target.result as string });
+      try {
+        setHeroUploading(true);
+        setHeroNotice('Optimizing & uploading hero banner...');
+        const optimizedUrl = await resizeImageToDataUrl(file, 1280, 720, 0.82);
+        if (optimizedUrl) {
+          const updated = { ...form, heroImageUrl: optimizedUrl };
+          setForm(updated);
+          onUpdateSettings(updated);
+          try {
+            localStorage.setItem('gtc_settings', JSON.stringify(updated));
+            fetch('/api/settings', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(updated)
+            }).catch(() => {});
+          } catch (err) {}
+          onLogAction('Hero Banner Updated', `Updated homepage hero banner image from ${file.name}`);
+          setHeroNotice('✓ Hero Banner saved & applied to live website!');
+          setTimeout(() => setHeroNotice(''), 4500);
         }
-      };
-      reader.readAsDataURL(file);
+      } catch (err: any) {
+        setHeroNotice('Failed to upload image: ' + (err?.message || 'unknown error'));
+      } finally {
+        setHeroUploading(false);
+      }
     }
   };
 
-  const handleBannerImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleBannerImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onload = (uploadEvent) => {
-        if (uploadEvent.target?.result) {
-          setForm({ ...form, bannerImageUrl: uploadEvent.target.result as string });
+      try {
+        setBannerUploading(true);
+        setBannerNotice('Optimizing & uploading admission banner...');
+        const optimizedUrl = await resizeImageToDataUrl(file, 1280, 720, 0.82);
+        if (optimizedUrl) {
+          const updated = { ...form, bannerImageUrl: optimizedUrl };
+          setForm(updated);
+          onUpdateSettings(updated);
+          try {
+            localStorage.setItem('gtc_settings', JSON.stringify(updated));
+            fetch('/api/settings', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(updated)
+            }).catch(() => {});
+          } catch (err) {}
+          onLogAction('Admission Banner Updated', `Updated admission banner image from ${file.name}`);
+          setBannerNotice('✓ Admission Banner saved & applied to live website!');
+          setTimeout(() => setBannerNotice(''), 4500);
         }
-      };
-      reader.readAsDataURL(file);
+      } catch (err: any) {
+        setBannerNotice('Failed to upload image: ' + (err?.message || 'unknown error'));
+      } finally {
+        setBannerUploading(false);
+      }
     }
+  };
+
+  const handleRemoveHero = () => {
+    const updated = { ...form, heroImageUrl: '' };
+    setForm(updated);
+    onUpdateSettings(updated);
+    try {
+      localStorage.setItem('gtc_settings', JSON.stringify(updated));
+      fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updated)
+      }).catch(() => {});
+    } catch (err) {}
+    onLogAction('Hero Banner Removed', 'Removed custom homepage hero banner');
+    setHeroNotice('Hero banner removed.');
+    setTimeout(() => setHeroNotice(''), 3000);
+  };
+
+  const handleRemoveBanner = () => {
+    const updated = { ...form, bannerImageUrl: '' };
+    setForm(updated);
+    onUpdateSettings(updated);
+    try {
+      localStorage.setItem('gtc_settings', JSON.stringify(updated));
+      fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updated)
+      }).catch(() => {});
+    } catch (err) {}
+    onLogAction('Admission Banner Removed', 'Removed custom admission banner');
+    setBannerNotice('Admission banner removed.');
+    setTimeout(() => setBannerNotice(''), 3000);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -192,16 +454,26 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ settings, onUpdate
 
       <form onSubmit={handleSubmit} className="bg-white p-8 rounded-3xl shadow-sm border border-slate-200 space-y-8">
         {/* Section 1: Logo */}
-        <div>
-          <h3 className="text-lg font-extrabold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
-            <ImageIcon className="w-5 h-5 text-blue-600" />
-            <span>Institute Branding & Logo</span>
-          </h3>
+        <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
+            <h3 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <ImageIcon className="w-5 h-5 text-blue-600" />
+              <span>Institute Branding & Logo</span>
+            </h3>
+            {logoNotice && (
+              <span className={`text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1.5 ${
+                logoNotice.includes('Error') || logoNotice.includes('Could not') ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800 animate-in fade-in'
+              }`}>
+                <CheckCircle className="w-3.5 h-3.5" />
+                <span>{logoNotice}</span>
+              </span>
+            )}
+          </div>
 
-          <div className="flex flex-col sm:flex-row items-center gap-6 bg-slate-50 p-6 rounded-2xl border border-slate-200 mt-4">
-            <div className="w-24 h-24 rounded-2xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shadow-inner shrink-0">
+          <div className="flex flex-col sm:flex-row items-center gap-6">
+            <div className="w-24 h-24 rounded-2xl bg-white border-2 border-blue-200 overflow-hidden flex items-center justify-center shadow-md shrink-0 relative p-1.5">
               {form.logoUrl ? (
-                <img src={form.logoUrl} alt="Institute Logo" className="w-full h-full object-cover" />
+                <img src={form.logoUrl} alt="Institute Logo" className="w-full h-full object-contain" />
               ) : (
                 <ImageIcon className="w-10 h-10 text-slate-400" />
               )}
@@ -209,19 +481,37 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ settings, onUpdate
             <div className="space-y-3 flex-1 text-center sm:text-left">
               <div>
                 <h4 className="font-bold text-slate-900 text-sm">Upload or Reupload Institute Logo</h4>
-                <p className="text-xs text-slate-500 mt-0.5">Recommended: Square PNG or JPG with transparent or solid background.</p>
+                <p className="text-xs text-slate-500 mt-0.5">Select image file (PNG, JPG, SVG, WebP) from computer or mobile device.</p>
               </div>
-              <div>
-                <label className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-2.5 rounded-xl text-xs shadow-md cursor-pointer transition-all">
+
+              {/* Robust hidden input triggered via ref */}
+              <input
+                ref={logoInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                onChange={handleLogoChange}
+                onClick={(e) => { (e.target as HTMLInputElement).value = ''; }}
+                style={{ display: 'none' }}
+              />
+
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => logoInputRef.current?.click()}
+                  className="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 active:scale-95 text-white font-bold px-5 py-2.5 rounded-xl text-xs shadow-md cursor-pointer transition-all"
+                >
                   <Upload className="w-4 h-4" />
                   <span>Choose Logo File</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleLogoChange}
-                    className="hidden"
-                  />
-                </label>
+                </button>
+                {form.logoUrl && (
+                  <button
+                    type="button"
+                    onClick={handleResetLogo}
+                    className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-4 py-2.5 rounded-xl text-xs transition-all"
+                  >
+                    Reset to Default Logo
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -245,25 +535,35 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ settings, onUpdate
                 {form.heroImageUrl && (
                   <button
                     type="button"
-                    onClick={() => setForm({ ...form, heroImageUrl: '' })}
+                    onClick={handleRemoveHero}
                     className="text-xs text-red-600 font-bold hover:underline"
                   >
                     Remove
                   </button>
                 )}
               </div>
-              <div className="h-32 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shadow-inner">
+              <div className="h-32 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shadow-inner relative">
                 {form.heroImageUrl ? (
                   <img src={form.heroImageUrl} alt="Hero Banner" className="w-full h-full object-cover" />
                 ) : (
                   <ImageIcon className="w-8 h-8 text-slate-300" />
                 )}
+                {heroUploading && (
+                  <div className="absolute inset-0 bg-black/40 flex items-center justify-center text-white text-xs font-bold">
+                    Optimizing...
+                  </div>
+                )}
               </div>
+              {heroNotice && (
+                <div className={`text-xs font-bold p-2.5 rounded-xl border ${heroNotice.includes('✓') ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-blue-50 text-blue-800 border-blue-200'}`}>
+                  {heroNotice}
+                </div>
+              )}
               <div>
                 <label className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl text-xs shadow-sm cursor-pointer transition-all">
                   <Upload className="w-3.5 h-3.5" />
-                  <span>Upload Hero Image</span>
-                  <input type="file" accept="image/*" onChange={handleHeroImageChange} className="hidden" />
+                  <span>{heroUploading ? 'Uploading...' : 'Upload Hero Image'}</span>
+                  <input type="file" accept="image/*" disabled={heroUploading} onChange={handleHeroImageChange} className="hidden" />
                 </label>
               </div>
             </div>
@@ -275,25 +575,35 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ settings, onUpdate
                 {form.bannerImageUrl && (
                   <button
                     type="button"
-                    onClick={() => setForm({ ...form, bannerImageUrl: '' })}
+                    onClick={handleRemoveBanner}
                     className="text-xs text-red-600 font-bold hover:underline"
                   >
                     Remove
                   </button>
                 )}
               </div>
-              <div className="h-32 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shadow-inner">
+              <div className="h-32 rounded-xl bg-white border border-slate-200 overflow-hidden flex items-center justify-center shadow-inner relative">
                 {form.bannerImageUrl ? (
                   <img src={form.bannerImageUrl} alt="Admission Banner" className="w-full h-full object-cover" />
                 ) : (
                   <ImageIcon className="w-8 h-8 text-slate-300" />
                 )}
+                {bannerUploading && (
+                  <div className="absolute inset-0 bg-black/40 flex items-center justify-center text-white text-xs font-bold">
+                    Optimizing...
+                  </div>
+                )}
               </div>
+              {bannerNotice && (
+                <div className={`text-xs font-bold p-2.5 rounded-xl border ${bannerNotice.includes('✓') ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-blue-50 text-blue-800 border-blue-200'}`}>
+                  {bannerNotice}
+                </div>
+              )}
               <div>
                 <label className="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-2 rounded-xl text-xs shadow-sm cursor-pointer transition-all">
                   <Upload className="w-3.5 h-3.5" />
-                  <span>Upload Banner Image</span>
-                  <input type="file" accept="image/*" onChange={handleBannerImageChange} className="hidden" />
+                  <span>{bannerUploading ? 'Uploading...' : 'Upload Banner Image'}</span>
+                  <input type="file" accept="image/*" disabled={bannerUploading} onChange={handleBannerImageChange} className="hidden" />
                 </label>
               </div>
             </div>
@@ -451,13 +761,23 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ settings, onUpdate
         </div>
 
         {/* Section: Admin Portal Security & Login Credentials */}
-        <div>
-          <h3 className="text-lg font-extrabold text-slate-900 border-b border-slate-100 pb-3 flex items-center gap-2">
-            <Lock className="w-5 h-5 text-indigo-600" />
-            <span>Admin Portal Login Credentials (Email & Password)</span>
-          </h3>
+        <div className="bg-gradient-to-br from-indigo-950/5 via-slate-50 to-blue-950/5 p-6 rounded-2xl border-2 border-indigo-200 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 pb-3">
+            <h3 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <Lock className="w-5 h-5 text-indigo-600" />
+              <span>Admin Portal Login Credentials (Change Password)</span>
+            </h3>
+            {passwordStatus && (
+              <span className={`text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1.5 ${
+                passwordStatus.type === 'error' ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-800 animate-in fade-in'
+              }`}>
+                {passwordStatus.type === 'error' ? <AlertCircle className="w-3.5 h-3.5" /> : <CheckCircle className="w-3.5 h-3.5" />}
+                <span>{passwordStatus.message}</span>
+              </span>
+            )}
+          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4 bg-slate-50 p-6 rounded-2xl border border-slate-200">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Admin Login Email</label>
               <input
@@ -465,22 +785,189 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ settings, onUpdate
                 placeholder="admin@googletypingclasses.com"
                 value={form.adminEmail || 'admin@googletypingclasses.com'}
                 onChange={(e) => setForm({ ...form, adminEmail: e.target.value })}
-                className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-600 font-bold text-slate-800"
+                className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-600 font-bold text-slate-800 shadow-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Admin Login Password</label>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Current Password</label>
+              <div className="relative">
+                <input
+                  type={showCurrentPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  placeholder="Enter current password"
+                  value={currentPasswordInput}
+                  onChange={(e) => setCurrentPasswordInput(e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-600 font-bold text-slate-800 shadow-sm pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                  className="absolute right-3 top-3.5 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                >
+                  {showCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">New Password</label>
+              <div className="relative">
+                <input
+                  type={showNewPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  placeholder="Min. 6 characters"
+                  value={newPasswordInput}
+                  onChange={(e) => setNewPasswordInput(e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-600 font-bold text-slate-800 shadow-sm pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword(!showNewPassword)}
+                  className="absolute right-3 top-3.5 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                >
+                  {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Confirm New Password</label>
+              <div className="relative">
+                <input
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  placeholder="Re-enter new password"
+                  value={confirmPasswordInput}
+                  onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-600 font-bold text-slate-800 shadow-sm pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="absolute right-3 top-3.5 text-slate-400 hover:text-slate-600 transition-colors cursor-pointer"
+                >
+                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-200">
+            <span className="text-xs text-slate-600">
+              Password hidden for security. Update karke hi naya password sabhi devices par sync ho jayega.
+            </span>
+            <button
+              type="button"
+              onClick={handleSavePasswordOnly}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-6 py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>Save & Update Password Now</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Section: Student Referral Earning % (Gift Reward) Settings */}
+        <div className="bg-gradient-to-br from-amber-50 via-orange-50/40 to-rose-50/40 p-6 rounded-2xl border-2 border-amber-200 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-200/70 pb-3">
+            <h3 className="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+              <Gift className="w-5 h-5 text-amber-600" />
+              <span>Student Referral Earning % (Gift Reward Settings)</span>
+            </h3>
+            {referralNotice && (
+              <span className="text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1.5 bg-emerald-100 text-emerald-800 animate-in fade-in">
+                <CheckCircle className="w-3.5 h-3.5" />
+                <span>{referralNotice}</span>
+              </span>
+            )}
+          </div>
+
+          <p className="text-xs text-slate-600">
+            Yahan se aap student profile me dikhne wala Referral Earning % (Gift ke rup me) enable/disable aur update kar sakte hain. Change karte hi sabhi student profiles par real-time update ho jayega.
+          </p>
+
+          <div className="flex items-center justify-between bg-white px-4 py-3.5 rounded-xl border border-amber-200">
+            <div>
+              <div className="text-sm font-extrabold text-slate-900">Show Referral Gift in Student Profile</div>
+              <div className="text-xs text-slate-500">On rakhne par har student ko My Profile me apna referral code & gift % dikhega</div>
+            </div>
+            <label className="relative inline-flex items-center cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                checked={form.referralEnabled !== false}
+                onChange={(e) => setForm({ ...form, referralEnabled: e.target.checked })}
+                className="sr-only peer"
+              />
+              <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                Referral Earning % (Gift Reward %)
+              </label>
+              <div className="relative">
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="0.5"
+                  value={form.referralEarningPercent ?? 10}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setForm({
+                      ...form,
+                      referralEarningPercent: val === '' ? 0 : Math.min(100, Math.max(0, Number(val)))
+                    });
+                  }}
+                  className="w-full bg-white border border-amber-300 rounded-xl px-4 py-3 pr-12 text-sm focus:outline-none focus:border-amber-600 font-extrabold text-slate-900 shadow-sm"
+                />
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-extrabold text-amber-600">%</span>
+              </div>
+              <span className="text-[11px] text-slate-500 mt-1 block">0% se 100% ke beech set karein</span>
+            </div>
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                Gift Reward Title
+              </label>
               <input
                 type="text"
-                placeholder="admin123"
-                value={form.adminPassword || 'admin123'}
-                onChange={(e) => setForm({ ...form, adminPassword: e.target.value })}
-                className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-indigo-600 font-bold text-slate-800"
+                placeholder="e.g. Referral Gift Reward"
+                value={form.referralGiftTitle ?? 'Referral Gift Reward'}
+                onChange={(e) => setForm({ ...form, referralGiftTitle: e.target.value })}
+                className="w-full bg-white border border-amber-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-amber-600 font-bold text-slate-900 shadow-sm"
               />
-              <span className="text-[11px] text-slate-500 mt-1 block">
-                Update admin login email and password securely here.
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+              Student Profile Message / Terms Note
+            </label>
+            <textarea
+              rows={2}
+              placeholder="Apne doston ko institute refer karein..."
+              value={form.referralGiftNote ?? 'Apne doston ko institute refer karein. Har safal admission par aapko gift ke rup me referral earning % diya jayega.'}
+              onChange={(e) => setForm({ ...form, referralGiftNote: e.target.value })}
+              className="w-full bg-white border border-amber-300 rounded-xl p-3 text-sm font-medium text-slate-800 focus:outline-none focus:border-amber-600 resize-none shadow-sm"
+            />
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-amber-200/70">
+            <div className="flex items-center gap-2 text-xs text-slate-700">
+              <span>Live Student Preview:</span>
+              <span className="inline-flex items-center gap-1.5 bg-amber-500 text-white font-extrabold px-3 py-1 rounded-full shadow-sm">
+                <Gift className="w-3.5 h-3.5" />
+                <span>{form.referralEnabled !== false ? `${form.referralEarningPercent ?? 10}% Gift Earning` : 'Hidden'}</span>
               </span>
             </div>
+            <button
+              type="button"
+              onClick={handleSaveReferralSettings}
+              className="bg-amber-600 hover:bg-amber-700 text-white font-bold px-6 py-2.5 rounded-xl text-xs flex items-center justify-center gap-2 shadow-sm transition-all"
+            >
+              <Gift className="w-3.5 h-3.5" />
+              <span>Save Referral Gift Settings</span>
+            </button>
           </div>
         </div>
 
