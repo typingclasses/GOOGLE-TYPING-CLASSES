@@ -96,7 +96,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPath, onNavigate, user, o
             className={`flex items-center gap-2 px-3.5 xl:px-4 py-2.5 rounded-xl text-sm xl:text-base font-extrabold whitespace-nowrap transition-all shadow-sm mr-1 ${currentPath === '/typing-test' ? 'bg-orange-600 text-white shadow-orange-500/30' : 'bg-orange-500 hover:bg-orange-600 text-white shadow-orange-500/20'}`}
           >
             <Activity className="w-4 h-4 xl:w-5 xl:h-5 shrink-0" />
-            <span>Free Typing Practice</span>
+            <span>Free Typing Test Practice</span>
           </button>
 
           <button 

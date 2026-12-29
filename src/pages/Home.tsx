@@ -19,7 +19,8 @@ import {
   ImageIcon,
   MessageSquare,
   Upload,
-  Camera
+  Camera,
+  BookOpen
 } from 'lucide-react';
 import { OfficialAdmissionBanner } from '../components/OfficialAdmissionBanner';
 
@@ -501,6 +502,130 @@ export const Home: React.FC<HomeProps> = ({ onNavigate, courses, announcements, 
             <span>Join Now</span>
             <ArrowRight className="w-4 h-4" />
           </button>
+        </div>
+      </section>
+
+      {/* EDUCATIONAL TYPING GUIDE & EXAM REQUIREMENTS SECTION */}
+      <section className="py-14 sm:py-16 px-4 sm:px-8 max-w-7xl mx-auto space-y-10">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div className="space-y-3 max-w-2xl">
+            <div className="inline-flex items-center gap-2 bg-blue-500/10 border border-blue-500/20 px-3.5 py-1.5 rounded-full text-blue-700 text-xs font-extrabold">
+              <BookOpen className="w-4 h-4 text-blue-600" />
+              <span>Exam Preparation Reference</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+              Competitive Exam Typing Speed &amp; Guide
+            </h2>
+            <p className="text-slate-600 text-sm leading-relaxed">
+              Before starting daily practice, know the exact speed targets and font layouts required in major Central and Bihar Government typing skill tests. Always verify final criteria against the official exam notification.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('/guides')}
+              className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-5 py-3 rounded-xl text-xs sm:text-sm flex items-center gap-2 shadow-sm transition-colors cursor-pointer"
+            >
+              <BookOpen className="w-4 h-4" />
+              <span>Read All Typing Guides</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('/about')}
+              className="bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-bold px-5 py-3 rounded-xl text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer"
+            >
+              <span>About Institute</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Speed Benchmark Table */}
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr className="bg-slate-900 text-white">
+                  <th className="px-5 py-3.5 font-extrabold">Examination / Post</th>
+                  <th className="px-5 py-3.5 font-extrabold">English Speed</th>
+                  <th className="px-5 py-3.5 font-extrabold">Hindi Speed</th>
+                  <th className="px-5 py-3.5 font-extrabold">Common Font / Layout</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700">
+                <tr className="hover:bg-slate-50/70">
+                  <td className="px-5 py-3.5 font-bold text-slate-900">SSC CHSL (LDC / JSA)</td>
+                  <td className="px-5 py-3.5">35 WPM (10,500 KDPH)</td>
+                  <td className="px-5 py-3.5">30 WPM (9,000 KDPH)</td>
+                  <td className="px-5 py-3.5">QWERTY / Kruti Dev or Mangal</td>
+                </tr>
+                <tr className="hover:bg-slate-50/70">
+                  <td className="px-5 py-3.5 font-bold text-slate-900">SSC CGL (DEST)</td>
+                  <td className="px-5 py-3.5">~27 WPM (2,000 keys / 15 min)</td>
+                  <td className="px-5 py-3.5">English Only (per notice)</td>
+                  <td className="px-5 py-3.5">Standard English QWERTY</td>
+                </tr>
+                <tr className="hover:bg-slate-50/70">
+                  <td className="px-5 py-3.5 font-bold text-slate-900">Bihar Civil Court Typist / Clerk</td>
+                  <td className="px-5 py-3.5">35–40 WPM (post-wise)</td>
+                  <td className="px-5 py-3.5">30 WPM (post-wise)</td>
+                  <td className="px-5 py-3.5">Kruti Dev 010 / Remington Gail</td>
+                </tr>
+                <tr className="hover:bg-slate-50/70">
+                  <td className="px-5 py-3.5 font-bold text-slate-900">Railway RRB NTPC (Typing)</td>
+                  <td className="px-5 py-3.5">30 WPM</td>
+                  <td className="px-5 py-3.5">25 WPM</td>
+                  <td className="px-5 py-3.5">Kruti Dev / Mangal</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* 3 Practical Study Resource Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-3">
+            <h3 className="font-extrabold text-slate-900 text-base">Touch Typing Fundamentals</h3>
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Start with Home Row (ASDF | JKL;) using our animated dual-hand finger guide, then progress to Upper and Bottom rows without looking at the keyboard.
+            </p>
+            <button
+              type="button"
+              onClick={() => onNavigate('/typing-test')}
+              className="text-xs font-extrabold text-orange-600 hover:text-orange-700 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>Open Finger Guide</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-3">
+            <h3 className="font-extrabold text-slate-900 text-base">Kruti Dev vs. Remington Gail</h3>
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Understand matra typing order, conjunct consonants, Alt-codes, and how to switch smoothly between non-Unicode Kruti Dev and Unicode Mangal fonts.
+            </p>
+            <button
+              type="button"
+              onClick={() => onNavigate('/guides')}
+              className="text-xs font-extrabold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>Read Hindi Layout Guide</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-3">
+            <h3 className="font-extrabold text-slate-900 text-base">30-Day Speed Routine</h3>
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              Follow a structured 45-minute daily schedule designed to move beginners from 15 WPM to 45–50+ WPM while keeping exam accuracy above 95%.
+            </p>
+            <button
+              type="button"
+              onClick={() => onNavigate('/guides')}
+              className="text-xs font-extrabold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 cursor-pointer"
+            >
+              <span>View 30-Day Plan</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </section>
 

@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /student-dashboard/
+
+User-agent: Mediapartners-Google
+Allow: /
+
+Sitemap: https://gtclasses.in/sitemap.xml

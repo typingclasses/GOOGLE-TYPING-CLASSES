@@ -17,6 +17,8 @@ import { Contact } from './pages/Contact';
 import { PrivacyPolicy } from './pages/PrivacyPolicy';
 import { Terms } from './pages/Terms';
 import { Disclaimer } from './pages/Disclaimer';
+import { AboutUs } from './pages/AboutUs';
+import { TypingGuides } from './pages/TypingGuides';
 import { subscribeToCloudData, saveAppDataToCloud, saveResultToFirestore, saveSettingsToFirestore, saveStudentToFirestore, saveTypingPassageToFirestore, deleteDocumentFromFirestore } from './services/cloudSync';
 import { getAllMediaFromIndexedDB, saveMediaToIndexedDB } from './services/indexedDbMedia';
 
@@ -508,6 +510,59 @@ export default function App() {
     syncAppData({ settings: newSt });
   };
 
+  // Sync page title & meta description per route for SEO & AdSense crawlers
+  useEffect(() => {
+    const metaMap: Record<string, { title: string; desc: string }> = {
+      '/': {
+        title: 'Google Typing Classes Patna | Typing, Steno & Computer Institute',
+        desc: 'Learn English & Hindi Typing (Kruti Dev, Remington Gail), Shorthand, DCA, ADCA & Tally Prime at Google Typing Classes Patna. Practice free typing tests & exam guides.'
+      },
+      '/about': {
+        title: 'About Us | Google Typing Classes Patna (gtclasses.in)',
+        desc: 'Learn about Google Typing Classes Patna, our teaching methodology, campus in Tripolia Kathak, Patna, and mission to prepare students for typing & computer exams.'
+      },
+      '/guides': {
+        title: 'Typing Guides & Exam Tips | Google Typing Classes Patna',
+        desc: 'Read complete guides on English touch typing, Kruti Dev vs Remington Gail Hindi layouts, SSC CHSL/CGL typing rules, Bihar Civil Court prep & a 30-day practice plan.'
+      },
+      '/typing-test': {
+        title: 'Free Typing Test Practice & Finger Guide | Google Typing Classes',
+        desc: 'Practice English touch typing with step-by-step animated finger guides and take timed speed tests with exam passages.'
+      },
+      '/courses': {
+        title: 'Courses & Fees | Google Typing Classes Patna',
+        desc: 'Explore English Typing, Hindi Typing, Shorthand, DCA, ADCA, and Tally Prime with GST courses at Google Typing Classes Patna.'
+      },
+      '/privacy-policy': {
+        title: 'Privacy Policy | Google Typing Classes Patna',
+        desc: 'Privacy Policy for gtclasses.in covering data collection, cookies, Google AdSense advertising disclosures, and opt-out options.'
+      },
+      '/terms': {
+        title: 'Terms & Conditions | Google Typing Classes Patna',
+        desc: 'Terms & Conditions for using gtclasses.in educational resources, typing test tools, and enrolling at Google Typing Classes Patna.'
+      },
+      '/disclaimer': {
+        title: 'Disclaimer | Google Typing Classes Patna',
+        desc: 'Trademark independence, exam preparation, advertising, and affiliate disclosures for Google Typing Classes Patna (gtclasses.in).'
+      },
+      '/contact': {
+        title: 'Contact Us | Google Typing Classes Patna',
+        desc: 'Visit or contact Google Typing Classes at Tripolia Kathak, Patna, Bihar – 800007. Call +91 9471085404 for admissions and batch timings.'
+      }
+    };
+    const isAdm = currentPath.startsWith('/admin');
+    if (isAdm) {
+      document.title = 'Admin Portal | Google Typing Classes Patna';
+      return;
+    }
+    const meta = metaMap[currentPath] || metaMap['/'];
+    document.title = meta.title;
+    const descEl = document.querySelector('meta[name="description"]');
+    if (descEl) {
+      descEl.setAttribute('content', meta.desc);
+    }
+  }, [currentPath]);
+
   // Check if current path is an admin route
   const isAdminRoute = currentPath.startsWith('/admin');
 
@@ -632,6 +687,10 @@ export default function App() {
     switch (currentPath) {
       case '/':
         return <Home onNavigate={handleNavigate} courses={courses} announcements={announcements} media={media} settings={settings} />;
+      case '/about':
+        return <AboutUs onNavigate={handleNavigate} settings={settings} />;
+      case '/guides':
+        return <TypingGuides onNavigate={handleNavigate} />;
       case '/courses':
         return <Courses onNavigate={handleNavigate} courses={courses} />;
       case '/typing':
@@ -720,7 +779,7 @@ export default function App() {
       case '/disclaimer':
         return <Disclaimer onNavigate={handleNavigate} />;
       default:
-        return <Home onNavigate={handleNavigate} courses={courses} announcements={announcements} />;
+        return <Home onNavigate={handleNavigate} courses={courses} announcements={announcements} media={media} settings={settings} />;
     }
   };
 

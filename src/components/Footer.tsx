@@ -130,6 +130,16 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, settings }) => {
                 </button>
               </li>
               <li>
+                <button onClick={() => handleClick('/about')} className="hover:text-white transition-colors flex items-center gap-1.5">
+                  <ArrowRight className="w-3.5 h-3.5 text-slate-500" /> About Us
+                </button>
+              </li>
+              <li>
+                <button onClick={() => handleClick('/guides')} className="hover:text-white transition-colors flex items-center gap-1.5">
+                  <ArrowRight className="w-3.5 h-3.5 text-slate-500" /> Typing Guides &amp; Tips
+                </button>
+              </li>
+              <li>
                 <button onClick={() => handleClick('/courses')} className="hover:text-white transition-colors flex items-center gap-1.5">
                   <ArrowRight className="w-3.5 h-3.5 text-slate-500" /> All Courses
                 </button>
