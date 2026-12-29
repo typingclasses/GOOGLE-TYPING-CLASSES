@@ -299,64 +299,6 @@ export const Home: React.FC<HomeProps> = ({ onNavigate, courses, announcements, 
         </div>
       </section>
 
-      {/* Institute Highlights */}
-      <section className="bg-slate-900 text-white py-20 px-4 sm:px-8">
-        <div className="max-w-7xl mx-auto space-y-16">
-          <div className="text-center max-w-2xl mx-auto space-y-4">
-            <span className="text-orange-400 font-bold text-xs uppercase tracking-widest bg-orange-500/10 px-4 py-2 rounded-full border border-orange-500/20">
-              Why Choose Google Typing Classes?
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-               Patna's Premier Computer & Typing Institute
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-            <div className="bg-white/5 border border-white/10 p-8 rounded-3xl space-y-4 backdrop-blur-sm">
-              <div className="w-12 h-12 bg-blue-500/20 text-blue-400 rounded-2xl flex items-center justify-center font-bold text-xl">
-                01
-              </div>
-              <h3 className="text-lg font-bold">Govt. Reg. & ISO Certified</h3>
-              <p className="text-slate-400 text-sm">
-                Govt. Reg. No.: P.T/TBSE/014060 with ISO 9001:2025 and MSME certification valid for all government jobs.
-              </p>
-            </div>
-
-            <div className="bg-white/5 border border-white/10 p-8 rounded-3xl space-y-4 backdrop-blur-sm">
-              <div className="w-12 h-12 bg-orange-500/20 text-orange-400 rounded-2xl flex items-center justify-center font-bold text-xl">
-                02
-              </div>
-              <h3 className="text-lg font-bold">Advanced Computer Lab</h3>
-              <p className="text-slate-400 text-sm">
-                Fully air-conditioned computer lab equipped with high-speed systems for rigorous typing practice.
-              </p>
-            </div>
-
-            <div className="bg-white/5 border border-white/10 p-8 rounded-3xl space-y-4 backdrop-blur-sm">
-              <div className="w-12 h-12 bg-emerald-500/20 text-emerald-400 rounded-2xl flex items-center justify-center font-bold text-xl">
-                03
-              </div>
-              <h3 className="text-xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-200">
-                Bilingual Typing Mastery
-              </h3>
-              <p className="text-slate-400 text-sm">
-                Expert training in English Typing, Hindi Typing (Kruti Dev / Gail), and Shorthand with high accuracy focus.
-              </p>
-            </div>
-
-            <div className="bg-white/5 border border-white/10 p-8 rounded-3xl space-y-4 backdrop-blur-sm">
-              <div className="w-12 h-12 bg-indigo-500/20 text-indigo-400 rounded-2xl flex items-center justify-center font-bold text-xl">
-                04
-              </div>
-              <h3 className="text-lg font-bold">Competitive Exam Focus</h3>
-              <p className="text-slate-400 text-sm">
-                Special practice batches for SSC CHSL, CGL, Civil Court, High Court, and Bihar State Exam typing tests.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* FULL-WIDTH SLIDE SHOWCASE SECTION */}
       <section className="py-12 sm:py-16 px-4 sm:px-8 max-w-7xl mx-auto space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">

@@ -20,10 +20,14 @@ import {
   EyeOff,
   Check,
   Gift,
-  AlertCircle
+  AlertCircle,
+  Download,
+  Copy,
+  FileCode
 } from 'lucide-react';
 import { InstituteSettings } from '../../types';
 import { saveAppDataToCloud } from '../../services/cloudSync';
+import firebaseConfig from '../../../firebase-applet-config.json';
 
 function resizeImageToDataUrl(file: File, maxWidth = 300, maxHeight = 300, quality = 0.88): Promise<string> {
   return new Promise((resolve) => {
@@ -91,6 +95,8 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ settings, onUpdate
   const [heroNotice, setHeroNotice] = useState('');
   const [bannerNotice, setBannerNotice] = useState('');
   const [referralNotice, setReferralNotice] = useState('');
+  const [envCopied, setEnvCopied] = useState(false);
+  const [envDownloaded, setEnvDownloaded] = useState(false);
   const [heroUploading, setHeroUploading] = useState(false);
   const [bannerUploading, setBannerUploading] = useState(false);
   const [currentPasswordInput, setCurrentPasswordInput] = useState('');
@@ -332,6 +338,69 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ settings, onUpdate
     );
     setReferralNotice(`✓ Referral Gift Setting saved! (${clampedPercent}% Gift Reward)`);
     setTimeout(() => setReferralNotice(''), 4500);
+  };
+
+  const envFileContent = [
+    '# Google Typing Classes Patna - Environment Variables (.env)',
+    '# Note: Keep private server secrets (like GEMINI_API_KEY) only in your hosting panel.',
+    '',
+    'NODE_ENV=production',
+    'PORT=3000',
+    'APP_URL=https://gtclasses.in',
+    'VITE_APP_URL=https://gtclasses.in',
+    '',
+    '# Firebase Web Configuration (Public Client Config)',
+    `VITE_FIREBASE_API_KEY=${firebaseConfig.apiKey || ''}`,
+    `VITE_FIREBASE_AUTH_DOMAIN=${firebaseConfig.authDomain || ''}`,
+    `VITE_FIREBASE_PROJECT_ID=${firebaseConfig.projectId || ''}`,
+    `VITE_FIREBASE_STORAGE_BUCKET=${firebaseConfig.storageBucket || ''}`,
+    `VITE_FIREBASE_MESSAGING_SENDER_ID=${firebaseConfig.messagingSenderId || ''}`,
+    `VITE_FIREBASE_APP_ID=${firebaseConfig.appId || ''}`,
+    `VITE_FIREBASE_FIRESTORE_DATABASE_ID=${firebaseConfig.firestoreDatabaseId || ''}`,
+    `VITE_FIREBASE_MEASUREMENT_ID=${firebaseConfig.measurementId || ''}`,
+    '',
+    '# Optional Private Server Secret (fill only on server/Hostinger hPanel if needed)',
+    'GEMINI_API_KEY='
+  ].join('\n');
+
+  const handleDownloadEnv = () => {
+    try {
+      const blob = new Blob([envFileContent + '\n'], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = '.env';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      onLogAction('ENV Exported', 'Downloaded .env deployment configuration template.');
+      setEnvDownloaded(true);
+      setTimeout(() => setEnvDownloaded(false), 3500);
+    } catch (err) {
+      console.error('Failed to download .env', err);
+    }
+  };
+
+  const handleCopyEnv = async () => {
+    try {
+      await navigator.clipboard.writeText(envFileContent + '\n');
+      setEnvCopied(true);
+      setTimeout(() => setEnvCopied(false), 3000);
+    } catch (err) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = envFileContent + '\n';
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        setEnvCopied(true);
+        setTimeout(() => setEnvCopied(false), 3000);
+      } catch (e) {}
+    }
   };
 
   const handleHeroImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1224,6 +1293,43 @@ export const AdminSettings: React.FC<AdminSettingsProps> = ({ settings, onUpdate
               ></textarea>
             </div>
           </div>
+        </div>
+
+        {/* Section 5: Environment Variables (.env) Download */}
+        <div className="bg-slate-900 text-slate-100 p-6 rounded-2xl border border-slate-700 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-700 pb-3">
+            <div>
+              <h3 className="text-lg font-extrabold text-white flex items-center gap-2">
+                <FileCode className="w-5 h-5 text-emerald-400" />
+                <span>Environment Variables (.env File Download)</span>
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Hostinger ya server deployment ke liye ready `.env` format download ya copy karein. Private keys khali chhode gaye hain — unhe direct hosting panel mein fill karein.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={handleCopyEnv}
+                className="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                {envCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{envCopied ? 'Copied!' : 'Copy .env'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadEnv}
+                className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+              >
+                {envDownloaded ? <CheckCircle className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}
+                <span>{envDownloaded ? 'Downloaded!' : 'Download .env File'}</span>
+              </button>
+            </div>
+          </div>
+
+          <pre className="bg-slate-950 border border-slate-800 rounded-xl p-4 text-[11px] sm:text-xs font-mono text-emerald-300 overflow-x-auto leading-relaxed max-h-64">
+            {envFileContent}
+          </pre>
         </div>
 
         {/* Save Button */}
